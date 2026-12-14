@@ -25,8 +25,8 @@ const QUICK_SUGGESTIONS = [
   'Bé nhà tôi sốt 38.5 độ, ho nhiều nên khám khoa nào?',
   'Đau dạ dày, ợ chua khám chuyên khoa nào?',
   'Đau đầu, chóng mặt nên khám khoa nào?',
-  'Phí khám trực tiếp và khám online bao nhiêu?',
-  'Giờ làm việc và chính sách BHYT của phòng khám?',
+  'Đau khớp gối, đau lưng nên khám khoa nào?',
+  'Nổi mẩn đỏ, ngứa da khám chuyên khoa nào?',
 ];
 
 export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize, initialMessage = '' }) {
@@ -37,7 +37,7 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
   const [messages, setMessages] = useState([
     {
       id: 1, role: 'bot',
-      text: `🏥 Xin chào! Tôi là **Trợ lý AI** của ${hospitalInfo.tenBenhVien || 'Phòng Khám Đa Khoa'}.\n\nTôi hỗ trợ bạn:\n• **Gợi ý chuyên khoa khám:** Mô tả triệu chứng bạn đang gặp để định hướng đúng chuyên khoa.\n• **Thông tin phòng khám:** Phí khám, khám online, bảng giá xét nghiệm/CĐHA, giờ làm việc, chính sách BHYT.\n\n*(Lưu ý: Trợ lý không chẩn đoán bệnh và không tư vấn/kê thuốc.)*`,
+      text: `🏥 Xin chào! Tôi là **Trợ lý Gợi ý Chuyên khoa AI** của ${hospitalInfo.tenBenhVien || 'Phòng Khám Đa Khoa'}.\n\nHãy mô tả triệu chứng bạn đang gặp để tôi **gợi ý chuyên khoa khám phù hợp** và hỗ trợ đặt lịch nhanh.\n\n*(Lưu ý: Trợ lý không chẩn đoán bệnh và không tư vấn/kê thuốc.)*`,
       data: null, timestamp: new Date(),
     },
   ]);
@@ -123,7 +123,7 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
     try { await apiPost('/ai/reset-session', { sessionId }); } catch (_) {}
     setMessages([{
       id: Date.now(), role: 'bot',
-      text: '🔄 Cuộc trò chuyện đã được đặt lại. Bạn cần gợi ý chuyên khoa theo triệu chứng hay tra cứu chi phí, dịch vụ khám nào?',
+      text: '🔄 Cuộc trò chuyện đã được đặt lại. Hãy mô tả triệu chứng bạn đang gặp để tôi gợi ý chuyên khoa khám phù hợp.',
       data: null, timestamp: new Date(),
     }]);
     setLastResult(null);
@@ -174,10 +174,10 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
           </div>
           <div>
             <p className="font-extrabold text-sm leading-tight flex items-center gap-1.5">
-              Trợ lý Phân luồng AI 24/7
+              Trợ lý Gợi ý Chuyên khoa AI
             </p>
             <p className="text-[11px] text-blue-200 flex items-center gap-1 font-medium">
-              <Zap className="h-3 w-3 text-amber-300" /> Gợi ý Chuyên khoa • Dịch vụ & Chi phí khám
+              <Zap className="h-3 w-3 text-amber-300" /> Gợi ý chuyên khoa khám phù hợp
             </p>
           </div>
         </div>
@@ -324,7 +324,7 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
       {messages.length <= 1 && (
         <div className="px-3.5 pt-2 pb-2 bg-white border-t border-slate-100 shrink-0">
           <p className="text-[10px] font-bold text-gray-500 mb-1.5 uppercase tracking-wider">
-            Gợi ý câu hỏi nhanh:
+            Triệu chứng thường gặp:
           </p>
           <div className="flex flex-wrap gap-1.5">
             {QUICK_SUGGESTIONS.map((s, i) => (
@@ -348,7 +348,7 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
-            placeholder="Mô tả triệu chứng để gợi ý chuyên khoa, hoặc hỏi phí khám, dịch vụ..."
+            placeholder="Mô tả triệu chứng bạn đang gặp để gợi ý chuyên khoa khám..."
             rows={2}
             className="flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all placeholder-gray-400"
           />

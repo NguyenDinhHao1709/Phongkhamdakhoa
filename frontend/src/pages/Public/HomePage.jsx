@@ -1442,7 +1442,7 @@ export default function HomePage() {
             <button
               onClick={() => setIsChatbotOpen(true)}
               className="flex items-center gap-2 px-3.5 py-2.5 sm:px-4 sm:py-2.5 rounded-full bg-primary-600 hover:bg-primary-700 text-white shadow-lg transition-all cursor-pointer border border-primary-500/30 text-xs font-bold"
-              title="Gợi ý chuyên khoa & thông tin phòng khám"
+              title="Gợi ý chuyên khoa khám"
             >
               <Bot className="h-4 w-4 flex-shrink-0" />
               <span className="hidden xs:inline">Gợi ý chuyên khoa AI</span>

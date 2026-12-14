@@ -768,32 +768,6 @@ function KhamBenhPanel({ luot, initialTab, onComplete, onUpdateLuot }) {
                     </label>
                   </div>
 
-                  {/* Danh sách thẻ ICD-10 chọn nhanh */}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="text-xs font-bold text-blue-800 mr-1">⚡ Mã ICD-10 hay dùng:</span>
-                    {[
-                      'J00 - Viêm mũi họng cấp',
-                      'J20 - Viêm phế quản cấp',
-                      'K29.5 - Viêm dạ dày mạn',
-                      'I10 - Tăng huyết áp vô căn',
-                      'E11 - Đái tháo đường typ 2',
-                      'A09 - Viêm dạ dày ruột cấp',
-                      'M54.5 - Đau lưng thắt lưng',
-                    ].map((icd) => (
-                      <button
-                        key={icd}
-                        type="button"
-                        onClick={() => setForm((f) => ({
-                          ...f,
-                          chanDoanXacDinh: f.chanDoanXacDinh ? `${f.chanDoanXacDinh}; ${icd}` : icd,
-                        }))}
-                        className="text-xs bg-white hover:bg-blue-100 text-blue-700 font-medium px-2.5 py-1 rounded-lg border border-blue-300 transition-colors shadow-2xs cursor-pointer flex items-center gap-1"
-                      >
-                        + {icd}
-                      </button>
-                    ))}
-                  </div>
-
                   <textarea
                     rows={2}
                     value={form.chanDoanXacDinh}
