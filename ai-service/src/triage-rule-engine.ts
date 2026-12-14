@@ -14,7 +14,7 @@ import {
 const SPECIALTY_RULES: Array<{ ma: string; re: RegExp; lyDo: string; canhBao: string }> = [
   {
     ma: 'MAT',
-    re: /(đỏ mắt|đau mắt|ngứa mắt|cộm mắt|mờ mắt|nhìn mờ|chảy nước mắt|ghèn|rỉ mắt|viêm kết mạc|khô mắt|lẹo mắt|chắp mắt|dị vật mắt)/,
+    re: /(đỏ mắt|đau mắt|ngứa mắt|cộm mắt|mờ mắt|nhìn mờ|chảy nước mắt|ghèn|rỉ mắt|viêm kết mạc|khô mắt|lẹo mắt|chắp mắt|dị vật mắt|nhức mỏi mắt|mắt.*(khô|đỏ|mờ|nhức|cộm|sưng))/,
     lyDo: 'Các triệu chứng liên quan trực tiếp đến vùng mắt và thị lực.',
     canhBao: 'Cần khám sớm tại chuyên khoa Mắt nếu nhìn mờ đột ngột, đau nhức mắt nhiều hoặc nhạy cảm ánh sáng.',
   },
@@ -26,7 +26,7 @@ const SPECIALTY_RULES: Array<{ ma: string; re: RegExp; lyDo: string; canhBao: st
   },
   {
     ma: 'HH_TMH',
-    re: /(\bho\b|ho đờm|ho khan|bị ho|đau họng|rát họng|viêm họng|viêm amidan|sổ mũi|nghẹt mũi|ngạt mũi|viêm xoang|cảm cúm|cảm lạnh|sốt|ù tai|đau tai|khàn tiếng)/,
+    re: /(\bho\b|ho đờm|ho khan|bị ho|đau họng|rát họng|viêm họng|viêm amidan|sổ mũi|nghẹt mũi|ngạt mũi|viêm xoang|cảm cúm|cảm lạnh|sốt|ù tai|đau tai|tai.*(ù|đau|chảy mủ)|khàn tiếng)/,
     lyDo: 'Các triệu chứng thuộc đường hô hấp trên/dưới hoặc Tai – Mũi – Họng.',
     canhBao: 'Nên đi khám sớm nếu sốt cao kéo dài trên 48 giờ, khó thở, thở nhanh hoặc đau tức ngực.',
   },
@@ -44,13 +44,13 @@ const SPECIALTY_RULES: Array<{ ma: string; re: RegExp; lyDo: string; canhBao: st
   },
   {
     ma: 'CXK',
-    re: /(đau lưng|đau khớp|xương khớp|thoát vị|thoái hóa|đau vai gáy|gout|gút|sưng khớp|viêm khớp|bong gân)/,
+    re: /(đau lưng|đau thắt lưng|đau khớp|khớp gối|xương khớp|thoát vị|thoái hóa|đau vai gáy|cổ vai gáy|gout|gút|sưng khớp|viêm khớp|bong gân)/,
     lyDo: 'Các triệu chứng thuộc hệ cơ, xương và khớp.',
     canhBao: 'Nên khám chuyên khoa Cơ xương khớp khi khớp sưng nóng đỏ đau, cứng khớp buổi sáng hoặc đau lan dọc chân tay.',
   },
   {
     ma: 'DA',
-    re: /(dị ứng|mề đay|nổi mề đay|mẩn ngứa|mẩn đỏ|ngứa da|phát ban|viêm da|nấm da|zona|mụn trứng cá|mụn bọc)/,
+    re: /(dị ứng|mề đay|nổi mề đay|mẩn ngứa|mẩn đỏ|ngứa da|ngứa ngáy|tróc vảy|mụn bọc|mụn mủ|phát ban|viêm da|nấm da|zona|mụn trứng cá)/,
     lyDo: 'Các biểu hiện tổn thương ngoài da hoặc phản ứng dị ứng da.',
     canhBao: 'Nếu nổi mề đay kèm sưng môi/mí mắt, khàn tiếng hoặc khó thở, cần đến cơ sở y tế/cấp cứu ngay.',
   },
@@ -143,10 +143,11 @@ export function traLoiTheoLuat(
       `• Gọi ngay **115** hoặc đưa người bệnh đến **Khoa Cấp Cứu** gần nhất.\n` +
       `• Đặt người bệnh nằm/nghỉ ở tư thế an toàn, thoáng khí; nếu có co giật hoặc nôn ói, đặt đầu nghiêng sang một bên để tránh sặc.`;
     loiKhuyen = 'Đưa người bệnh đến Khoa Cấp Cứu gần nhất hoặc gọi 115 NGAY LẬP TỨC!';
-  } else if (/(bỏng|bị bỏng|nước sôi|bỏng bô|bỏng lửa|vết bỏng)/.test(text)) {
+  } else if (/(bị bỏng|bỏng nước sôi|bỏng bô|bỏng lửa|vết bỏng|bỏng nặng|bỏng diện rộng)/.test(text)) {
     khoa = 'Cấp cứu';
     maKhoa = 'CAP_CUU';
-    mucDo = 'cao';
+    khanCap = /(bỏng nặng|bỏng diện rộng|bỏng nước sôi)/.test(text);
+    mucDo = khanCap ? 'khan_cap' : 'cao';
     cauTraLoi =
       `🚨 **XỬ TRÍ KHẨN KHI BỊ BỎNG:**\n\n` +
       `• Làm mát vùng bỏng dưới **vòi nước sạch mát (15–20°C)** trong 15–20 phút, tháo bỏ nhẫn/vòng trước khi sưng, che nhẹ bằng gạc sạch.\n` +
@@ -224,7 +225,7 @@ export function traLoiTheoLuat(
   // ƯU TIÊN #3: TỪ CHỐI CÂU HỎI VỀ THUỐC / XÉT NGHIỆM / DINH DƯỠNG
   // ══════════════════════════════════════════════════════════════════
   else if (
-    /(uống thuốc gì|dùng thuốc gì|thuốc nào|mua thuốc gì|uống gì cho đỡ|uống gì hết|điều trị bằng thuốc|uống như thế nào|uống lúc nào|trước hay sau ăn|trước ăn hay sau ăn|liều lượng|liều dùng|mấy viên|cách mấy tiếng|quên uống|quên liều|uống bù|bảng giá thuốc|giá thuốc|danh mục thuốc|paracetamol|panadol|efferalgan|hapacol|ibuprofen|diclofenac|meloxicam|celecoxib|aspirin|kháng sinh|amoxicillin|augmentin|cefuroxime|azithromycin|omeprazole|esomeprazole|phosphalugel|gaviscon|oresol|smecta|loratadin|cetirizin|fexofenadin|nên ăn gì|kiêng gì|kiêng ăn|chế độ ăn|thực đơn|chỉ số đường huyết|chỉ số mỡ máu|men gan|bao nhiêu là bình thường)/.test(
+    /(uống thuốc gì|dùng thuốc gì|thuốc nào|mua thuốc gì|tự mua thuốc|uống gì cho đỡ|uống gì hết|uống hạ sốt|thuốc giảm đau|thuốc hạ áp|điều trị bằng thuốc|uống như thế nào|uống lúc nào|uống vào lúc nào|trước hay sau ăn|trước ăn hay sau ăn|liều lượng|liều dùng|bao nhiêu mg|mấy viên|cách mấy tiếng|quên uống|quên liều|uống bù|bảng giá thuốc|giá thuốc|danh mục thuốc|paracetamol|panadol|efferalgan|hapacol|ibuprofen|diclofenac|meloxicam|celecoxib|aspirin|kháng sinh|amoxicillin|augmentin|cefuroxime|azithromycin|omeprazole|esomeprazole|phosphalugel|gaviscon|oresol|smecta|loratadin|cetirizin|fexofenadin|nên ăn gì|kiêng gì|kiêng ăn|chế độ ăn|thực đơn|chỉ số đường huyết|chỉ số mỡ máu|men gan|bao nhiêu là bình thường)/.test(
       text,
     )
   ) {

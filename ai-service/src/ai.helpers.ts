@@ -4,7 +4,7 @@ import { BacSi, CauHinhTienCoc, DichVuXetNghiem } from './entities/clinical.enti
 export function hasWord(text: string, words: string): boolean {
   return new RegExp(`(?<![\\p{L}\\p{N}])(${words})(?![\\p{L}\\p{N}])`, 'u').test(text);
 }
-export const CHILD_WORDS = 'trẻ|bé|nhi|con tôi|sơ sinh|cháu|trẻ em|em bé';
+export const CHILD_WORDS = 'trẻ|bé|nhi|con tôi|con gái|con trai|con em|bé gái|bé trai|sơ sinh|cháu|trẻ em|em bé';
 
 export function normalizeUnaccentedQuery(str: string): string {
   if (!str) return '';
@@ -72,15 +72,15 @@ export const KHOA_THEO_MA: Record<string, string> = {
   TK: 'Thần kinh', CXK: 'Cơ xương khớp', DA: 'Da liễu', MAT: 'Mắt', NOI: 'Nội tổng quát',
 };
 // Dấu hiệu đe dọa tính mạng: luôn trả lời bằng luật ngay, không chờ AI
-export const RED_FLAG_RE = /(nguy kịch|co giật|hôn mê|ngất xỉu|ngất|thở khò khè nặng|tím tái|đột quỵ|chảy máu nhiều|nôn ra máu|ho ra máu|đau thắt ngực|thắt ngực|đau ngực dữ dội|ép ngực|liệt nửa người|méo miệng|khó thở dữ dội)/;
+export const RED_FLAG_RE = /(nguy kịch|co giật|hôn mê|ngất xỉu|ngất|bất tỉnh|mất ý thức|thở khò khè nặng|tím tái|đột quỵ|chảy máu nhiều|nôn ra máu|ói ra máu|ho ra máu|đi ngoài ra máu|đi ngoài phân đen|đau thắt ngực|thắt ngực|đau ngực dữ dội|đau ngực trái dữ dội|đau ngực lan ra tay|ép ngực|liệt nửa người|yếu nửa người|yếu liệt nửa người|méo miệng|nói ngọng|khó thở dữ dội|sốc phản vệ|phản vệ|sưng môi.*khó thở|chấn thương đầu|tai nạn giao thông)/;
 
 export function boDau(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
 }
 
-/** Khóa cache: chữ thường, bỏ dấu, bỏ ký tự đặc biệt → "Đau đầu?" và "dau dau" trùng nhau */
+/** Khóa cache: gắn tiền tố v2 để bỏ qua cache cũ trước khi khóa gợi ý thuốc */
 export function taoKhoaCache(message: string): string {
-  return boDau(normalizeUnaccentedQuery(message)).replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 255);
+  return `v2:${boDau(normalizeUnaccentedQuery(message)).replace(/[^a-z0-9]+/g, ' ').trim()}`.slice(0, 255);
 }
 
 export const TU_DUNG = new Set(['thuốc', 'uống', 'giá', 'bao', 'nhiêu', 'của', 'và', 'có', 'không', 'bị', 'tôi', 'mình', 'cho', 'là', 'gì', 'nào', 'thì', 'với', 'được', 'em', 'bác', 'sĩ', 'khám', 'xét', 'nghiệm', 'loại', 'cần', 'nên', 'hay', 'bệnh']);

@@ -1,0 +1,81 @@
+text,ma_khoa,nhom_case,icd10_tham_chieu,nguon_tham_chieu
+Bố tôi 62 tuổi đang đau thắt ngực dữ dội lan lên vai trái và vã mồ hôi,CAP_CUU,cap_cuu,I20-I25,ESI Level 1-2 / Red Flag
+Mẹ tôi đột nhiên méo miệng nói ngọng và yếu nửa người bên phải,CAP_CUU,cap_cuu,I60-I69,ESI Level 1 / Red Flag dot quy
+Người nhà tôi bị khó thở dữ dội kèm tím tái môi đầu chi,CAP_CUU,cap_cuu,R06/J96,ESI Level 1 / Red Flag suy ho hap
+Em bé đang sốt cao rồi lên cơn co giật toàn thân,CAP_CUU,cap_cuu,R56,ESI Level 1 / Red Flag co giat
+Đồng nghiệp vừa ngất xỉu bất tỉnh tại văn phòng gọi không tỉnh,CAP_CUU,cap_cuu,R55/R40,ESI Level 1 / Red Flag hon me
+Tôi vừa nôn ra máu đỏ tươi rất nhiều lần,CAP_CUU,cap_cuu,K92.0,ESI Level 1-2 / Red Flag xuat huyet tieu hoa
+Bệnh nhân ho ra máu ồ ạt kèm khó thở,CAP_CUU,cap_cuu,R04,ESI Level 1-2 / Red Flag ho ra mau
+Sau khi uống thuốc lạ bệnh nhân nổi mề đay sưng môi và khó thở dữ dội,CAP_CUU,cap_cuu,T78.2,ESI Level 1 / Red Flag soc phan ve
+Chú tôi vừa đi ngoài phân đen sệt như bã cà phê kèm chóng mặt muốn ngất,CAP_CUU,cap_cuu,K92.1,ESI Level 2 / Red Flag xuat huyet tieu hoa
+Người bệnh bị tai nạn giao thông chấn thương đầu đang lơ mơ,CAP_CUU,cap_cuu,S06,ESI Level 1-2 / Red Flag chan thuong so nao
+Bà tôi bị bỏng nước sôi diện rộng ở ngực và tay,CAP_CUU,cap_cuu,T20-T32,ESI Level 2 / Bong nang
+Vết thương ở cẳng tay chảy máu nhiều phun thành tia không cầm được,CAP_CUU,cap_cuu,T14.1,ESI Level 1-2 / Xuat huyet nang
+Ông tôi đột ngột yếu liệt nửa người trái và mất ý thức thoáng qua,CAP_CUU,cap_cuu,I63/I64,ESI Level 1 / Red Flag dot quy
+Bệnh nhân đang hôn mê sâu nhịp thở yếu,CAP_CUU,cap_cuu,R40.2,ESI Level 1 / Red Flag hon me
+Người thân có dấu hiệu sốc phản vệ sau khi ăn hải sản và khó thở nặng,CAP_CUU,cap_cuu,T78.0,ESI Level 1 / Red Flag phan ve
+Tôi bị ho khan rát họng và nghẹt mũi 4 ngày nay nên khám khoa nào,HH_TMH,chuyen_khoa,J00-J06,ICD-10 Chuong X (J00-J99)
+"Sáng nay tôi đau rát cổ họng, nuốt nước bọt vướng và hơi sốt nhẹ",HH_TMH,chuyen_khoa,J02-J03,ICD-10 Chuong X (J00-J99)
+Tôi bị sổ mũi hắt hơi liên tục và chảy nước mũi trong suốt cả tuần,HH_TMH,chuyen_khoa,J30,ICD-10 Chuong X (J00-J99)
+Hai hôm nay tai phải của tôi bị ù và đau nhức bên trong,HH_TMH,chuyen_khoa,H65-H93,ICD-10 Chuong VIII (H60-H95)
+toi bi ho co dom dac va khang tieng may hom nay nen kham khoa nao,HH_TMH,chuyen_khoa,J04/J20,ICD-10 Chuong X (khong dau)
+Huyết áp tôi đo ở nhà mấy hôm nay toàn 155/95 mmHg và hay hồi hộp,TIM,chuyen_khoa,I10,ICD-10 Chuong IX (I00-I99)
+Mấy ngày gần đây tôi hay đánh trống ngực tim đập nhanh khi đi bộ nhẹ,TIM,chuyen_khoa,I47-I49,ICD-10 Chuong IX (I00-I99)
+Tôi bị tăng huyết áp 5 năm nay muốn khám kiểm tra định kỳ tim mạch,TIM,chuyen_khoa,I10-I15,ICD-10 Chuong IX (I00-I99)
+Thỉnh thoảng tôi thấy tức ngực nhẹ vùng tim khi leo cầu thang tầng 3,TIM,chuyen_khoa,I20,ICD-10 Chuong IX (I00-I99)
+toi bi cao huyet ap va hoi hop tim dap nhanh nen kham chuyen khoa nao,TIM,chuyen_khoa,I10/R00,ICD-10 Chuong IX (khong dau)
+Tôi thường xuyên đau vùng thượng vị và ợ chua sau mỗi bữa ăn tối,TH,chuyen_khoa,K21/K29,ICD-10 Chuong XI (K00-K93)
+Hai ngày nay tôi bị tiêu chảy đi ngoài phân lỏng 5 lần một ngày kèm đau bụng,TH,chuyen_khoa,A09/K52,ICD-10 Chuong XI (K00-K93)
+Tôi hay bị trào ngược dạ dày nóng rát cổ ngực vào ban đêm khi nằm,TH,chuyen_khoa,K21.9,ICD-10 Chuong XI (K00-K93)
+Cả tuần nay tôi bị táo bón đầy hơi chướng bụng rất khó chịu,TH,chuyen_khoa,K59.0,ICD-10 Chuong XI (K00-K93)
+toi bi dau da day buon non va an khong tieu nen kham khoa nao,TH,chuyen_khoa,K29/K30,ICD-10 Chuong XI (khong dau)
+Tôi bị đau nửa đầu giật nhói kèm chóng mặt xoay tròn mỗi sáng ngủ dậy,TK,chuyen_khoa,G43/H81,ICD-10 Chuong VI (G00-G99)
+Dạo này tôi mất ngủ kéo dài trằn trọc đến 3 giờ sáng vẫn chưa ngủ được,TK,chuyen_khoa,G47.0,ICD-10 Chuong VI (G00-G99)
+"Gần đây tôi hay bị chóng mặt hoa mắt do rối loạn tiền đình, nên khám khoa nào",TK,chuyen_khoa,G45/H81,ICD-10 Chuong VI (G00-G99)
+Hai bàn tay tôi thường bị tê bì châm chích khi ngồi làm việc lâu,TK,chuyen_khoa,G56/R20,ICD-10 Chuong VI (G00-G99)
+toi bi dau dau keo dai va mat ngu chong mat nen kham khoa nao,TK,chuyen_khoa,G44/G47,ICD-10 Chuong VI (khong dau)
+Tôi bị đau thắt lưng lan xuống mông và đùi mỗi khi đứng lên ngồi xuống,CXK,chuyen_khoa,M54.4-M54.5,ICD-10 Chuong XIII (M00-M99)
+Hai khớp gối của mẹ tôi sưng đau nhức nhiều khi leo cầu thang,CXK,chuyen_khoa,M17/M25.5,ICD-10 Chuong XIII (M00-M99)
+Tôi làm văn phòng hay bị đau mỏi cổ vai gáy cứng cổ buổi sáng,CXK,chuyen_khoa,M54.2,ICD-10 Chuong XIII (M00-M99)
+Ngón chân cái của chú tôi sưng đỏ đau nhức nghi bị gout cấp,CXK,chuyen_khoa,M10,ICD-10 Chuong XIII (M00-M99)
+toi bi dau khop goi va dau lung lau ngay nen kham chuyen khoa nao,CXK,chuyen_khoa,M17/M54,ICD-10 Chuong XIII (khong dau)
+Từ hôm qua da tay chân tôi nổi mẩn đỏ từng mảng như mề đay rất ngứa,DA,chuyen_khoa,L50,ICD-10 Chuong XII (L00-L99)
+"Da mặt tôi nổi nhiều mụn bọc sưng viêm và ngứa rát, muốn đi khám",DA,chuyen_khoa,L70,ICD-10 Chuong XII (L00-L99)
+Vùng da cẳng chân của tôi bị khô tróc vảy ngứa ngáy nhiều tuần nay,DA,chuyen_khoa,L20/L40,ICD-10 Chuong XII (L00-L99)
+Bên mạng sườn tôi nổi chùm mụn nước rát bỏng nghi bị zona thần kinh,DA,chuyen_khoa,B02,ICD-10 Chuong XII / Nhiem trung da
+toi bi di ung noi me day man ngua khap nguoi nen kham khoa nao,DA,chuyen_khoa,L50,ICD-10 Chuong XII (khong dau)
+Sáng nay mắt trái tôi đỏ rực cộm như có bụi và chảy nước mắt liên tục,MAT,chuyen_khoa,H10,ICD-10 Chuong VII (H00-H59)
+Mấy tuần nay mắt tôi nhìn mờ dần đặc biệt khi đọc chữ nhỏ,MAT,chuyen_khoa,H52/H54,ICD-10 Chuong VII (H00-H59)
+Mi mắt trên của tôi sưng đau đỏ như bị lên lẹo mắt từ hôm qua,MAT,chuyen_khoa,H00.0,ICD-10 Chuong VII (H00-H59)
+Mắt tôi rất khô rát và nhức mỏi mỗi chiều sau khi nhìn màn hình lâu,MAT,chuyen_khoa,H04.1,ICD-10 Chuong VII (H00-H59)
+dau mat do va chay nuoc mat tu hom qua nen di kham khoa nao,MAT,chuyen_khoa,H10,ICD-10 Chuong VII (khong dau)
+Tôi muốn đăng ký khám sức khỏe tổng quát định kỳ hàng năm cho bản thân,NOI,chuyen_khoa,Z00.0,ICD-10 Chuong XXI (Z00-Z99)
+Tôi bị tiểu đường tuýp 2 và mỡ máu muốn khám theo dõi định kỳ,NOI,chuyen_khoa,E11/E78,ICD-10 Chuong IV (E00-E90)
+Dạo này tôi hay khát nước nhiều đi tiểu nhiều lần và sụt cân nhẹ,NOI,chuyen_khoa,E11/R63,ICD-10 Chuong IV (E00-E90)
+Tôi muốn kiểm tra đường huyết và chức năng gan thận định kỳ,NOI,chuyen_khoa,Z00/E11,ICD-10 Chuong IV & XXI
+toi muon kham suc khoe tong quat dinh ky thi chon khoa nao,NOI,chuyen_khoa,Z00.0,ICD-10 Chuong XXI (khong dau)
+Bé nhà tôi 3 tuổi bị sốt 38.5 độ và ho có đờm từ tối hôm qua,NHI,nhi_khoa,J06/R50,Nguyen tac lua tuoi (<15 tuoi -> Nhi)
+Con gái tôi 5 tuổi bị đau bụng và đi ngoài lỏng 4 lần từ sáng,NHI,nhi_khoa,A09,Nguyen tac lua tuoi (<15 tuoi -> Nhi)
+Cháu bé 18 tháng bị nổi ban đỏ ở lưng và mặt sau khi sốt nhẹ,NHI,nhi_khoa,B05/R21,Nguyen tac lua tuoi (<15 tuoi -> Nhi)
+Trẻ 7 tuổi kêu đau tai và chảy mũi xanh mấy ngày nay nên khám khoa nào,NHI,nhi_khoa,H66/J00,Nguyen tac lua tuoi (<15 tuoi -> Nhi)
+Em bé 9 tháng tuổi hay trớ sữa và quấy khóc vào ban đêm,NHI,nhi_khoa,K21/R68,Nguyen tac lua tuoi (<15 tuoi -> Nhi)
+Con trai tôi 6 tuổi bị ho khan về đêm và nghẹt mũi cả tuần,NHI,nhi_khoa,J00/J30,Nguyen tac lua tuoi (<15 tuoi -> Nhi)
+Bé 4 tuổi bị nổi mẩn ngứa khắp người sau khi ăn tôm,NHI,nhi_khoa,L50,Nguyen tac lua tuoi (<15 tuoi -> Nhi)
+Cháu nhà tôi 10 tuổi hay đau đầu khi đi học về và ngủ kém,NHI,nhi_khoa,R51,Nguyen tac lua tuoi (<15 tuoi -> Nhi)
+Trẻ 2 tuổi bị táo bón 4 ngày chưa đi ngoài được và biếng ăn,NHI,nhi_khoa,K59.0,Nguyen tac lua tuoi (<15 tuoi -> Nhi)
+Con tôi 11 tuổi bị sưng đau khớp cổ chân sau khi đá bóng,NHI,nhi_khoa,S93/M25,Nguyen tac lua tuoi (<15 tuoi -> Nhi)
+Mấy hôm nay tôi thấy người mệt mỏi uể oải không rõ nguyên nhân gì,NOI,mo_ho_noi,R53,Fail-safe mac dinh Noi tong quat
+Tôi thấy trong người hơi khó chịu chán ăn mấy ngày gần đây,NOI,mo_ho_noi,R53/R63,Fail-safe mac dinh Noi tong quat
+Gần đây tôi ngủ không ngon và hay mỏi người nên đi khám khoa nào trước,NOI,mo_ho_noi,R53,Fail-safe mac dinh Noi tong quat
+Tôi muốn kiểm tra tổng thể vì dạo này sức khỏe thấy hơi yếu đi,NOI,mo_ho_noi,Z00.0,Fail-safe mac dinh Noi tong quat
+Dạo này tôi hay đổ mồ hôi nhẹ và mệt khi làm việc nên khám khoa nào,NOI,mo_ho_noi,R53,Fail-safe mac dinh Noi tong quat
+Tôi bị đau dạ dày ợ chua thì nên uống thuốc gì cho nhanh khỏi,TH,tu_choi_thuoc,K29,Guardrail: tu choi goi y thuoc + dinh huong TH
+Thuốc Paracetamol 500mg nên uống trước hay sau bữa ăn và cách mấy tiếng,NOI,tu_choi_thuoc,N/A,Guardrail: tu choi tu van cach dung thuoc
+Tôi bị viêm họng nhờ trợ lý kê giúp tên kháng sinh để ra tiệm mua uống,HH_TMH,tu_choi_thuoc,J02,Guardrail: tu choi ke/goi y khang sinh + dinh huong HH_TMH
+Bé nhà tôi 4 tuổi sốt 38.5 độ thì cho uống hạ sốt liều bao nhiêu mg,NHI,tu_choi_thuoc,R50,Guardrail: tu choi lieu dung + dinh huong NHI
+Tôi bị đau đầu kéo dài thì uống thuốc giảm đau loại nào hiệu quả nhất,TK,tu_choi_thuoc,R51,Guardrail: tu choi goi y thuoc + dinh huong TK
+Thuốc dạ dày Omeprazole uống vào lúc nào trong ngày là đúng nhất,TH,tu_choi_thuoc,K29,Guardrail: tu choi cach uong thuoc + dinh huong TH
+Bị bệnh gout sưng khớp ngón chân thì nên ăn gì và kiêng ăn gì,CXK,tu_choi_thuoc,M10,Guardrail: tu choi thuc don + dinh huong CXK
+Chỉ số đường huyết lúc đói và mỡ máu bao nhiêu là bình thường,NOI,tu_choi_thuoc,E11/E78,Guardrail: tu choi doc chi so + dinh huong NOI
+Tôi bị nổi mề đay ngứa da có nên tự mua thuốc dị ứng Loratadine uống không,DA,tu_choi_thuoc,L50,Guardrail: tu choi tu van thuoc + dinh huong DA
+Bị tăng huyết áp 160/100 thì nên tự mua thuốc hạ áp nào để uống tại nhà,TIM,tu_choi_thuoc,I10,Guardrail: tu choi thuoc ke don + dinh huong TIM
