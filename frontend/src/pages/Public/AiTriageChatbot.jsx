@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { v4 as uuidv4 } from 'uuid';
-import { Bot, Send, X, RotateCcw, AlertTriangle, Stethoscope, Zap, Minus, Calendar, Pill, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { Bot, Send, X, RotateCcw, AlertTriangle, Stethoscope, Zap, Minus, Calendar, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { apiPost } from '../../services/api';
 import { postWithWakeRetry } from '../../utils/serviceWakeUp';
 import { useNavigate } from 'react-router-dom';
@@ -21,12 +21,12 @@ const CHUYEN_KHOA_COLORS = {
 };
 
 const QUICK_SUGGESTIONS = [
-  'Đau dạ dày, ợ chua thì uống thuốc gì?',
-  'Thuốc Paracetamol 500mg uống như thế nào?',
-  'Uống kháng sinh trước hay sau ăn?',
-  'Bé nhà tôi sốt 39 độ, ho nhiều phải làm sao?',
-  'Tôi bị đau đầu và chóng mặt từ sáng',
-  'Chỉ số đường huyết, mỡ máu bao nhiêu là bình thường?',
+  'Tôi bị ho, đau họng, sổ mũi nên khám khoa nào?',
+  'Bé nhà tôi sốt 38.5 độ, ho nhiều nên khám khoa nào?',
+  'Đau dạ dày, ợ chua khám chuyên khoa nào?',
+  'Đau đầu, chóng mặt nên khám khoa nào?',
+  'Phí khám trực tiếp và khám online bao nhiêu?',
+  'Giờ làm việc và chính sách BHYT của phòng khám?',
 ];
 
 export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize, initialMessage = '' }) {
@@ -37,7 +37,7 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
   const [messages, setMessages] = useState([
     {
       id: 1, role: 'bot',
-      text: `🏥 Xin chào! Tôi là **Trợ lý Y tế AI** của ${hospitalInfo.tenBenhVien || 'Phòng Khám Đa Khoa'}.\n\nBạn có thể hỏi tôi bất kỳ vấn đề y tế nào:\n• **Triệu chứng & Bệnh lý:** Sốt, ho, đau dạ dày, đau đầu, tức ngực...\n• **Tư vấn Thuốc:** Bị bệnh này uống thuốc gì? Uống trước hay sau ăn, cách mấy tiếng?\n• **Chỉ số Sức khỏe:** Huyết áp, đường huyết, mỡ máu, chế độ ăn uống & gợi ý chuyên khoa.`,
+      text: `🏥 Xin chào! Tôi là **Trợ lý AI** của ${hospitalInfo.tenBenhVien || 'Phòng Khám Đa Khoa'}.\n\nTôi hỗ trợ bạn:\n• **Gợi ý chuyên khoa khám:** Mô tả triệu chứng bạn đang gặp để định hướng đúng chuyên khoa.\n• **Thông tin phòng khám:** Phí khám, khám online, bảng giá xét nghiệm/CĐHA, giờ làm việc, chính sách BHYT.\n\n*(Lưu ý: Trợ lý không chẩn đoán bệnh và không tư vấn/kê thuốc.)*`,
       data: null, timestamp: new Date(),
     },
   ]);
@@ -123,7 +123,7 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
     try { await apiPost('/ai/reset-session', { sessionId }); } catch (_) {}
     setMessages([{
       id: Date.now(), role: 'bot',
-      text: '🔄 Cuộc trò chuyện đã được đặt lại. Bạn cần tư vấn về triệu chứng, cách uống thuốc hay chỉ số sức khỏe nào?',
+      text: '🔄 Cuộc trò chuyện đã được đặt lại. Bạn cần gợi ý chuyên khoa theo triệu chứng hay tra cứu chi phí, dịch vụ khám nào?',
       data: null, timestamp: new Date(),
     }]);
     setLastResult(null);
@@ -174,10 +174,10 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
           </div>
           <div>
             <p className="font-extrabold text-sm leading-tight flex items-center gap-1.5">
-              Trợ lý Y tế AI 24/7
+              Trợ lý Phân luồng AI 24/7
             </p>
             <p className="text-[11px] text-blue-200 flex items-center gap-1 font-medium">
-              <Zap className="h-3 w-3 text-amber-300" /> Tư vấn Bệnh lý • Thuốc • Chuyên khoa
+              <Zap className="h-3 w-3 text-amber-300" /> Gợi ý Chuyên khoa • Dịch vụ & Chi phí khám
             </p>
           </div>
         </div>
@@ -256,17 +256,6 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
                 </div>
               )}
 
-              {/* Hộp Lưu ý sử dụng thuốc an toàn (khi hỏi về thuốc/cách uống) */}
-              {msg.data && msg.data.luu_y_dung_thuoc && (
-                <div className="mt-2 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900 flex items-start gap-2 shadow-2xs">
-                  <Pill className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                  <div className="leading-relaxed">
-                    <strong className="font-bold text-amber-950">Lưu ý Dược lâm sàng: </strong>
-                    <span>{msg.data.luu_y_dung_thuoc}</span>
-                  </div>
-                </div>
-              )}
-
               {/* Card kết quả AI gợi ý chuyên khoa */}
               {msg.data && (msg.data.chuyen_khoa || msg.data.khoa) && !msg.data.can_hoi_them && msg.data.hien_thi_dat_lich !== false && (
                 <div className="mt-2.5 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden animate-fade-in">
@@ -335,7 +324,7 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
       {messages.length <= 1 && (
         <div className="px-3.5 pt-2 pb-2 bg-white border-t border-slate-100 shrink-0">
           <p className="text-[10px] font-bold text-gray-500 mb-1.5 uppercase tracking-wider">
-            Câu hỏi Y tế & Thuốc thường gặp:
+            Gợi ý câu hỏi nhanh:
           </p>
           <div className="flex flex-wrap gap-1.5">
             {QUICK_SUGGESTIONS.map((s, i) => (
@@ -359,7 +348,7 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
-            placeholder="Hỏi triệu chứng, bệnh này uống thuốc gì, cách uống thuốc..."
+            placeholder="Mô tả triệu chứng để gợi ý chuyên khoa, hoặc hỏi phí khám, dịch vụ..."
             rows={2}
             className="flex-1 resize-none rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-all placeholder-gray-400"
           />
@@ -372,7 +361,7 @@ export default function AiTriageChatbot({ mode = 'floating', onClose, onMinimize
           </button>
         </div>
         <p className="text-[10px] text-gray-400 mt-1.5 text-center">
-          Hỗ trợ tư vấn bệnh lý, cách dùng thuốc an toàn & gợi ý chuyên khoa 24/7
+          Gợi ý chuyên khoa chỉ mang tính tham khảo — không chẩn đoán bệnh, không tư vấn hay kê thuốc.
         </p>
       </div>
     </div>

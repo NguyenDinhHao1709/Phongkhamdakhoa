@@ -160,14 +160,6 @@ export class AiService {
     return this.forwardPost('goi-y-chuyen-khoa', { trieuChung });
   }
 
-  analyzeLabVision(body: any) {
-    return this.forwardPost('analyze-lab-vision', body);
-  }
-
-  checkDrugInteractions(body: any) {
-    return this.forwardPost('check-drug-interactions', body);
-  }
-
   async getVietnameseTts(text: string): Promise<Buffer> {
     const clean = (text || '')
       .replace(/[*#_`]/g, '')

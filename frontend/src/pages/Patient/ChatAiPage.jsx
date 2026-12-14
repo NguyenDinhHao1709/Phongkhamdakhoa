@@ -7,14 +7,11 @@ import {
   Sparkles,
   RefreshCw,
   FileText,
-  Pill,
-  Apple,
-  AlertTriangle,
+  Activity,
+  FlaskConical,
+  ClipboardList,
   HeartPulse,
   Calendar,
-  CheckCircle2,
-  Circle,
-  HelpCircle,
   Mic,
   MicOff,
   Volume2,
@@ -24,7 +21,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { apiPost, apiGet } from '../../services/api';
-import { formatDate, getLocalDateString } from '../../utils/formatDate';
+import { formatDate } from '../../utils/formatDate';
 import { postWithWakeRetry } from '../../utils/serviceWakeUp';
 
 // Hàm render văn bản có format Markdown đơn giản (in đậm, bullet, xuống dòng)
@@ -82,72 +79,21 @@ function FormattedMessage({ text }) {
   );
 }
 
-// Bóc tách đơn thuốc thành 3 cữ thông minh: Sáng (07:00), Trưa (12:00), Tối (19:00)
-function parseMedicationSchedule(danhSachThuoc) {
-  if (!danhSachThuoc || !Array.isArray(danhSachThuoc) || danhSachThuoc.length === 0) {
-    return { sang: [], trua: [], toi: [] };
-  }
-
-  const sang = [];
-  const trua = [];
-  const toi = [];
-
-  danhSachThuoc.forEach((thuoc) => {
-    const ld = (thuoc.lieuDung || '').toLowerCase();
-
-    const hasSang = ld.includes('sáng') || ld.includes('buổi sáng');
-    const hasTrua = ld.includes('trưa') || ld.includes('buổi trưa');
-    const hasToi =
-      ld.includes('tối') ||
-      ld.includes('chiều') ||
-      ld.includes('ngủ') ||
-      ld.includes('trước khi ngủ');
-    const has2Lan = ld.includes('2 lần') || ld.includes('2l') || ld.includes('12h') || ld.includes('12 tiếng');
-    const has3Lan = ld.includes('3 lần') || ld.includes('3l') || ld.includes('8h') || ld.includes('8 tiếng');
-    const has4Lan = ld.includes('4 lần') || ld.includes('4l') || ld.includes('6h') || ld.includes('6 tiếng');
-
-    // Phân bổ
-    if (hasSang || has2Lan || has3Lan || has4Lan || (!hasTrua && !hasToi)) {
-      sang.push(thuoc);
-    }
-    if (hasTrua || has3Lan || has4Lan) {
-      trua.push(thuoc);
-    }
-    if (hasToi || has2Lan || has3Lan || has4Lan) {
-      toi.push(thuoc);
-    }
-  });
-
-  return { sang, trua, toi };
-}
-
 export default function ChatAiPage() {
   const navigate = useNavigate();
   const [sessionId, setSessionId] = useState(() => 'session_' + Math.random().toString(36).substring(2, 10));
   const [patientSummary, setPatientSummary] = useState(null);
   const [mobileTab, setMobileTab] = useState('chat'); // 'chat' | 'health' trên mobile
-  const [activeDoseTab, setActiveDoseTab] = useState('sang'); // 'sang' | 'trua' | 'toi'
 
   const [messages, setMessages] = useState([
     {
       sender: 'ai',
-      text: 'Xin chào! Tôi là **Trợ lý sức khỏe AI 24/7** của Phòng Khám Đa Khoa.\n\nTôi luôn sẵn sàng đồng hành và giải đáp thắc mắc về tình trạng sức khỏe, hướng dẫn dùng thuốc an toàn hay tư vấn chế độ dinh dưỡng, sinh hoạt phù hợp cho bạn. Bạn cần tôi hỗ trợ vấn đề gì hôm nay?',
+      text: 'Xin chào! Tôi là **Trợ lý Đọc Bệnh Án AI** của Phòng Khám Đa Khoa.\n\nTôi hỗ trợ đọc và giải thích dễ hiểu **thông tin bệnh án**, **chỉ số sinh hiệu** (huyết áp, nhịp tim, nhiệt độ, SpO2, BMI) và **kết quả xét nghiệm** có trong hồ sơ của bạn.\n\n*(Lưu ý: Trợ lý không tư vấn/kê thuốc hay thực đơn; nếu cần điều chỉnh điều trị vui lòng trao đổi trực tiếp với bác sĩ.)*',
     },
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const chatContainerRef = useRef(null);
-
-  // Lưu trạng thái uống thuốc theo ngày hiện tại trong localStorage
-  const todayKey = useMemo(() => getLocalDateString(), []);
-  const [takenMap, setTakenMap] = useState(() => {
-    try {
-      const stored = localStorage.getItem(`patient_meds_taken_${todayKey}`);
-      return stored ? JSON.parse(stored) : {};
-    } catch {
-      return {};
-    }
-  });
 
   // Giọng nói: Speech Recognition (STT) & Dual-Engine Speech Synthesis (TTS)
   const [isListening, setIsListening] = useState(false);
@@ -172,46 +118,30 @@ export default function ChatAiPage() {
         const records = Array.isArray(emrData?.lichSuKham) ? emrData.lichSuKham : [];
         const latest = records[0];
 
-        // Lấy đơn thuốc đợt khám mới nhất
-        let latestDon = null;
-        for (const rec of records) {
-          if (Array.isArray(rec?.donThuoc) && rec.donThuoc.length > 0) {
-            latestDon = rec.donThuoc[0];
-            break;
-          } else if (rec?.donThuoc?.chiTiet) {
-            latestDon = rec.donThuoc;
-            break;
-          }
-        }
-
-        const rawChiTiet = latestDon?.chiTiet || [];
-        const parsedThuoc = rawChiTiet.map((ct) => ({
-          id: ct.id || Math.random(),
-          thuocId: ct.thuocId,
-          tenThuoc: ct.thuoc?.tenThuoc || ct.tenThuoc || 'Thuốc điều trị',
-          tenHoatChat: ct.thuoc?.tenHoatChat || '',
-          soLuong: ct.soLuong || 1,
-          donViTinh: ct.thuoc?.donViTinh || ct.donViTinh || 'Viên',
-          lieuDung: ct.lieuDung || 'Theo chỉ định của bác sĩ',
-          soNgayDung: ct.soNgayDung || 5,
-        }));
-
         const ngayKhamStr = latest?.ngayKham ? formatDate(latest.ngayKham) : null;
         const taiKhamStr = latest?.taiKham ? formatDate(latest.taiKham) : null;
 
         const baseSummary = {
           hoTen: bn?.hoTen || 'Bệnh nhân',
           maBenhNhan: bn?.maBenhNhan || 'BN---',
+          nhomMau: bn?.nhomMau || null,
+          tienSuBenh: bn?.tienSuBenh || null,
+          diUng: bn?.diUng || null,
           chanDoanGanNhat:
             latest?.chanDoanXacDinh ||
             latest?.chanDoanSoBo ||
             latest?.benhAn?.chanDoanXacDinh ||
             latest?.benhAn?.chanDoanSoBo ||
-            'Đang theo dõi sức khỏe tổng quát',
+            'Chưa có chẩn đoán',
+          trieuChungGanNhat: latest?.trieuChung || null,
+          ketQuaKhamGanNhat: latest?.ketQuaKham || null,
+          phuongPhapDieuTriGanNhat: latest?.phuongPhapDieuTri || null,
           ngayKham: ngayKhamStr,
           taiKham: taiKhamStr,
           ngayTaiKhamRaw: latest?.taiKham || null,
-          soThuocDangUong: parsedThuoc.length,
+          sinhHieu: latest?.sinhHieu || null,
+          soXetNghiem: Array.isArray(latest?.xetNghiem) ? latest.xetNghiem.length : 0,
+          soLanKham: records.length,
           bacSiDieuTri: latest?.bacSi
             ? {
                 id: latest.bacSi.id,
@@ -219,7 +149,6 @@ export default function ChatAiPage() {
                 chuyenKhoa: latest.bacSi.chuyenKhoa || 'Nội tổng quát',
               }
             : null,
-          danhSachThuoc: parsedThuoc,
         };
 
         if (isMounted) {
@@ -237,10 +166,7 @@ export default function ChatAiPage() {
           setPatientSummary((prev) => ({
             ...(prev || {}),
             ...aiData,
-            danhSachThuoc:
-              aiData.danhSachThuoc && aiData.danhSachThuoc.length > 0
-                ? aiData.danhSachThuoc
-                : prev?.danhSachThuoc || [],
+            sinhHieu: aiData.sinhHieu || prev?.sinhHieu || null,
           }));
         }
       } catch {}
@@ -521,7 +447,7 @@ export default function ChatAiPage() {
 
       const aiReply =
         res.data?.reply ||
-        'Tôi đã tiếp nhận câu hỏi của bạn. Bác sĩ khuyên bạn tiếp tục tuân thủ đơn thuốc và nghỉ ngơi điều độ.';
+        'Tôi đã đối chiếu thông tin bệnh án của bạn.';
       replaceWaiting({ sender: 'ai', text: aiReply, messageId: res.data?.messageId });
     } catch (err) {
       replaceWaiting({
@@ -552,50 +478,9 @@ export default function ChatAiPage() {
     setMessages([
       {
         sender: 'ai',
-        text: 'Cuộc trò chuyện đã được làm mới. Tôi sẵn sàng lắng nghe mọi thắc mắc về bệnh án, đơn thuốc hay chế độ chăm sóc sức khỏe của bạn!',
+        text: 'Cuộc trò chuyện đã được làm mới. Bạn muốn tôi đọc hay giải thích thông tin bệnh án, chỉ số sinh hiệu hoặc kết quả xét nghiệm nào?',
       },
     ]);
-  };
-
-  // Toggle trạng thái uống thuốc
-  const toggleMedTaken = (doseKey, thuocId) => {
-    const key = `${doseKey}_${thuocId}`;
-    setTakenMap((prev) => {
-      const next = { ...prev, [key]: !prev[key] };
-      try {
-        localStorage.setItem(`patient_meds_taken_${todayKey}`, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
-  };
-
-  // Phân tích lịch cữ thuốc
-  const schedule = useMemo(
-    () => parseMedicationSchedule(patientSummary?.danhSachThuoc),
-    [patientSummary?.danhSachThuoc]
-  );
-
-  // Tính tỷ lệ tuân thủ điều trị hôm nay
-  const totalDosesCount =
-    (schedule.sang?.length || 0) + (schedule.trua?.length || 0) + (schedule.toi?.length || 0);
-
-  const takenDosesCount = useMemo(() => {
-    let count = 0;
-    ['sang', 'trua', 'toi'].forEach((dose) => {
-      (schedule[dose] || []).forEach((t) => {
-        if (takenMap[`${dose}_${t.id}`]) count++;
-      });
-    });
-    return count;
-  }, [schedule, takenMap]);
-
-  const adherencePct = totalDosesCount > 0 ? Math.round((takenDosesCount / totalDosesCount) * 100) : 100;
-
-  // Hỏi AI nhanh về một loại thuốc cụ thể
-  const askAboutMedication = (thuoc) => {
-    const query = `Bác sĩ giải thích giúp tôi thuốc "${thuoc.tenThuoc}" (${thuoc.tenHoatChat || ''}) có công dụng gì, cách uống như thế nào và có lưu ý hay tác dụng phụ gì khi uống không?`;
-    if (mobileTab !== 'chat') setMobileTab('chat');
-    sendMessageText(query);
   };
 
   // Đặt lịch tái khám nhanh với bác sĩ điều trị
@@ -611,26 +496,34 @@ export default function ChatAiPage() {
     });
   };
 
+  const sinhHieu = patientSummary?.sinhHieu;
+  const bmi = useMemo(() => {
+    const cc = Number(sinhHieu?.chieuCaoCm || 0);
+    const cn = Number(sinhHieu?.canNangKg || 0);
+    if (!cc || !cn) return null;
+    return (cn / ((cc / 100) * (cc / 100))).toFixed(1);
+  }, [sinhHieu]);
+
   const quickPrompts = [
     {
-      label: 'Giải thích bệnh án gần nhất',
+      label: 'Tóm tắt bệnh án gần nhất',
       icon: FileText,
-      text: 'Hãy đọc và giải thích chi tiết bệnh án khám và kết quả xét nghiệm gần nhất của tôi',
+      text: 'Hãy đọc và tóm tắt chi tiết bệnh án lần khám gần nhất của tôi',
     },
     {
-      label: 'Cách uống đơn thuốc hiện tại',
-      icon: Pill,
-      text: 'Hướng dẫn tôi cách uống các thuốc trong đơn hiện tại, uống trước hay sau ăn và có tác dụng phụ gì không?',
+      label: 'Giải thích chỉ số sinh hiệu',
+      icon: Activity,
+      text: 'Hãy đọc và giải thích các chỉ số sinh hiệu (huyết áp, nhịp tim, nhiệt độ, SpO2, BMI) trong bệnh án của tôi',
     },
     {
-      label: 'Chế độ ăn uống & Kiêng khem',
-      icon: Apple,
-      text: 'Với tình trạng bệnh án của tôi, tôi nên ăn uống và kiêng khem những món gì?',
+      label: 'Giải thích kết quả xét nghiệm',
+      icon: FlaskConical,
+      text: 'Hãy đọc và giải thích các chỉ số kết quả xét nghiệm / cận lâm sàng có trong bệnh án của tôi',
     },
     {
-      label: 'Dấu hiệu cần tái khám ngay',
-      icon: AlertTriangle,
-      text: 'Tôi uống thuốc xong nếu gặp những dấu hiệu nào thì phải đến phòng khám kiểm tra lại ngay?',
+      label: 'Lịch sử các lần khám gần đây',
+      icon: ClipboardList,
+      text: 'Hãy tóm tắt các đợt khám gần đây có trong hồ sơ bệnh án của tôi',
     },
   ];
 
@@ -646,7 +539,7 @@ export default function ChatAiPage() {
           }`}
         >
           <Bot className="h-4 w-4 text-blue-600" />
-          Bác Sĩ AI 24/7
+          Trợ lý Bệnh án AI
         </button>
         <button
           type="button"
@@ -655,15 +548,15 @@ export default function ChatAiPage() {
             mobileTab === 'health' ? 'bg-white text-blue-700 shadow-xs' : 'text-gray-600 hover:text-gray-900'
           }`}
         >
-          <Pill className="h-4 w-4 text-emerald-600" />
-          Hộp Thuốc & Sức Khỏe ({takenDosesCount}/{totalDosesCount})
+          <Activity className="h-4 w-4 text-emerald-600" />
+          Sinh hiệu &amp; Bệnh án
         </button>
       </div>
 
       {/* Main 2-Column Grid */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3.5 min-h-0 overflow-hidden">
         {/* ========================================================= */}
-        {/* CỘT TRÁI (38%): SỨC KHỎE CỦA TÔI & LỊCH UỐNG THUỐC HÔM NAY */}
+        {/* CỘT TRÁI (38%): CHỈ SỐ SINH HIỆU & TÓM TẮT BỆNH ÁN GẦN NHẤT */}
         {/* ========================================================= */}
         <div
           className={`lg:col-span-5 xl:col-span-4 flex flex-col gap-3 h-full overflow-y-auto no-scrollbar ${
@@ -675,7 +568,7 @@ export default function ChatAiPage() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-semibold tracking-wide text-blue-600 uppercase">
-                  Bệnh nhân quản lý
+                  Hồ sơ bệnh án cá nhân
                 </span>
                 <h4 className="font-bold text-gray-900 text-sm sm:text-base">
                   {patientSummary?.hoTen || 'Bệnh nhân'}
@@ -702,164 +595,111 @@ export default function ChatAiPage() {
             </div>
           </div>
 
-          {/* 2. Thẻ Lịch Uống Thuốc Thông Minh (Smart Medication Timeline) */}
-          <div className="bg-white rounded-2xl p-4 border border-gray-200/90 shadow-2xs flex-1 flex flex-col min-h-[320px]">
+          {/* 2. Thẻ Chỉ số sinh hiệu & Tóm tắt bệnh án gần nhất */}
+          <div className="bg-white rounded-2xl p-4 border border-gray-200/90 shadow-2xs flex-1 flex flex-col min-h-[320px] space-y-3">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 shrink-0">
               <div className="flex items-center gap-2">
                 <div className="h-8 w-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-                  <Pill className="h-4 w-4" />
+                  <Activity className="h-4 w-4" />
                 </div>
                 <div>
-                  <h4 className="font-bold text-gray-900 text-xs sm:text-sm">Lịch Uống Thuốc Hôm Nay</h4>
-                  <p className="text-[11px] text-gray-500">Nhắc nhở & theo dõi tuân thủ</p>
+                  <h4 className="font-bold text-gray-900 text-xs sm:text-sm">Chỉ số sinh hiệu &amp; Bệnh án</h4>
+                  <p className="text-[11px] text-gray-500">Tóm tắt lần khám gần nhất</p>
                 </div>
               </div>
 
-              {totalDosesCount > 0 && (
-                <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
-                    adherencePct === 100
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : adherencePct >= 50
-                      ? 'bg-blue-100 text-blue-800'
-                      : 'bg-amber-100 text-amber-800'
-                  }`}
-                >
-                  {adherencePct}% Hoàn thành
-                </span>
-              )}
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                {patientSummary?.soLanKham || 0} lần khám
+              </span>
             </div>
 
-            {/* Progress bar tuân thủ */}
-            {totalDosesCount > 0 && (
-              <div className="mt-3 shrink-0">
-                <div className="flex items-center justify-between text-[11px] text-gray-500 mb-1">
-                  <span>Đã uống: <strong className="text-gray-800 font-semibold">{takenDosesCount}/{totalDosesCount} cữ</strong></span>
-                  <span className="font-medium text-gray-600">{adherencePct}%</span>
+            {/* Chỉ số sinh hiệu */}
+            {sinhHieu ? (
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <p className="text-[11px] text-gray-500">Huyết áp</p>
+                  <p className="font-bold text-gray-900 mt-0.5">
+                    {sinhHieu.huyetApTamThu || '--'}/{sinhHieu.huyetApTamTruong || '--'} <span className="font-normal text-gray-500">mmHg</span>
+                  </p>
                 </div>
-                <div className="h-2 w-full bg-gray-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                    style={{ width: `${adherencePct}%` }}
-                  />
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <p className="text-[11px] text-gray-500">Nhịp tim</p>
+                  <p className="font-bold text-gray-900 mt-0.5">
+                    {sinhHieu.nhipTim || '--'} <span className="font-normal text-gray-500">lần/phút</span>
+                  </p>
                 </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <p className="text-[11px] text-gray-500">Nhiệt độ</p>
+                  <p className="font-bold text-gray-900 mt-0.5">
+                    {sinhHieu.nhietDoC || '--'} <span className="font-normal text-gray-500">°C</span>
+                  </p>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <p className="text-[11px] text-gray-500">SpO₂</p>
+                  <p className="font-bold text-gray-900 mt-0.5">
+                    {sinhHieu.spo2 || '--'} <span className="font-normal text-gray-500">%</span>
+                  </p>
+                </div>
+                {(sinhHieu.canNangKg || sinhHieu.chieuCaoCm) && (
+                  <div className="col-span-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+                    <span className="text-[11px] text-gray-500">
+                      Cao {sinhHieu.chieuCaoCm || '--'} cm • Nặng {sinhHieu.canNangKg || '--'} kg
+                    </span>
+                    {bmi && (
+                      <span className="font-bold text-blue-700">BMI: {bmi}</span>
+                    )}
+                  </div>
+                )}
               </div>
-            )}
-
-            {/* Doses Tabs: Sáng, Trưa, Tối */}
-            {totalDosesCount > 0 ? (
-              <>
-                <div className="grid grid-cols-3 gap-1.5 mt-3 p-1 bg-gray-100 rounded-xl shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setActiveDoseTab('sang')}
-                    className={`py-1.5 text-xs font-semibold rounded-lg flex items-center justify-center gap-1 transition-all ${
-                      activeDoseTab === 'sang'
-                        ? 'bg-white text-amber-700 shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    <span>🌅 Sáng</span>
-                    <span className="text-[10px] opacity-75">({schedule.sang.length})</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveDoseTab('trua')}
-                    className={`py-1.5 text-xs font-semibold rounded-lg flex items-center justify-center gap-1 transition-all ${
-                      activeDoseTab === 'trua'
-                        ? 'bg-white text-blue-700 shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    <span>☀️ Trưa</span>
-                    <span className="text-[10px] opacity-75">({schedule.trua.length})</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveDoseTab('toi')}
-                    className={`py-1.5 text-xs font-semibold rounded-lg flex items-center justify-center gap-1 transition-all ${
-                      activeDoseTab === 'toi'
-                        ? 'bg-white text-indigo-700 shadow-xs'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
-                  >
-                    <span>🌙 Tối</span>
-                    <span className="text-[10px] opacity-75">({schedule.toi.length})</span>
-                  </button>
-                </div>
-
-                {/* Danh sách thuốc trong cữ đang chọn */}
-                <div className="mt-3 flex-1 overflow-y-auto space-y-2 pr-0.5">
-                  {(schedule[activeDoseTab] || []).length === 0 ? (
-                    <div className="text-center py-6 text-gray-400 text-xs">
-                      Không có loại thuốc nào cần uống vào cữ này.
-                    </div>
-                  ) : (
-                    schedule[activeDoseTab].map((thuoc) => {
-                      const isTaken = !!takenMap[`${activeDoseTab}_${thuoc.id}`];
-                      return (
-                        <div
-                          key={thuoc.id}
-                          className={`p-2.5 rounded-xl border transition-all text-xs flex items-start justify-between gap-2 ${
-                            isTaken
-                              ? 'bg-emerald-50/70 border-emerald-200 text-gray-700'
-                              : 'bg-white border-gray-200 text-gray-800 hover:border-blue-200'
-                          }`}
-                        >
-                          <div className="flex items-start gap-2 flex-1">
-                            <button
-                              type="button"
-                              onClick={() => toggleMedTaken(activeDoseTab, thuoc.id)}
-                              className="mt-0.5 text-emerald-600 hover:text-emerald-700 transition-transform active:scale-90"
-                              title={isTaken ? 'Bấm để hủy đánh dấu' : 'Bấm để đánh dấu đã uống'}
-                            >
-                              {isTaken ? (
-                                <CheckCircle2 className="h-4 w-4 fill-emerald-500 text-white" />
-                              ) : (
-                                <Circle className="h-4 w-4 text-gray-300 hover:text-emerald-500" />
-                              )}
-                            </button>
-
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`font-semibold ${isTaken ? 'line-through text-gray-400' : 'text-gray-900'}`}>
-                                  {thuoc.tenThuoc}
-                                </span>
-                                {thuoc.tenHoatChat && (
-                                  <span className="text-[10px] text-gray-400">({thuoc.tenHoatChat})</span>
-                                )}
-                              </div>
-                              <p className="text-[11px] text-gray-500 mt-0.5">
-                                Liều dùng: <strong className="text-gray-700 font-medium">{thuoc.lieuDung}</strong>
-                              </p>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => askAboutMedication(thuoc)}
-                            title="Hỏi Bác sĩ AI về loại thuốc này"
-                            className="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors shrink-0"
-                          >
-                            <HelpCircle className="h-4 w-4" />
-                          </button>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </>
             ) : (
-              <div className="flex-1 flex flex-col items-center justify-center text-center p-4 text-gray-400 text-xs">
-                <Pill className="h-8 w-8 text-gray-300 mb-2 stroke-1" />
-                <p className="font-medium text-gray-600">Hiện tại bạn không có đơn thuốc đang điều trị</p>
-                <p className="text-[11px] text-gray-400 mt-1">
-                  Nếu bạn vừa đi khám xong, thông tin đơn thuốc sẽ xuất hiện tại đây sau khi bác sĩ hoàn tất kê đơn.
-                </p>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-center text-xs text-gray-500">
+                Chưa có chỉ số sinh hiệu được ghi nhận ở lần khám gần nhất.
               </div>
             )}
+
+            {/* Tóm tắt bệnh án gần nhất */}
+            <div className="flex-1 overflow-y-auto space-y-2 text-xs pt-2 border-t border-gray-100">
+              {patientSummary?.trieuChungGanNhat && (
+                <div>
+                  <span className="text-gray-500 font-medium">Triệu chứng lúc khám: </span>
+                  <span className="text-gray-800">{patientSummary.trieuChungGanNhat}</span>
+                </div>
+              )}
+              {patientSummary?.ketQuaKhamGanNhat && (
+                <div>
+                  <span className="text-gray-500 font-medium">Kết quả khám: </span>
+                  <span className="text-gray-800">{patientSummary.ketQuaKhamGanNhat}</span>
+                </div>
+              )}
+              {patientSummary?.phuongPhapDieuTriGanNhat && (
+                <div>
+                  <span className="text-gray-500 font-medium">Hướng điều trị ghi nhận: </span>
+                  <span className="text-gray-800">{patientSummary.phuongPhapDieuTriGanNhat}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between text-gray-600 pt-1">
+                <span>Số xét nghiệm / CLS trong hồ sơ:</span>
+                <span className="font-bold text-gray-900">{patientSummary?.soXetNghiem ?? 0}</span>
+              </div>
+              {patientSummary?.nhomMau && (
+                <div className="flex items-center justify-between text-gray-600">
+                  <span>Nhóm máu:</span>
+                  <span className="font-semibold text-gray-900">{patientSummary.nhomMau}</span>
+                </div>
+              )}
+              {patientSummary?.diUng && (
+                <div>
+                  <span className="text-rose-600 font-medium">Dị ứng ghi nhận: </span>
+                  <span className="text-gray-800">{patientSummary.diUng}</span>
+                </div>
+              )}
+              {patientSummary?.tienSuBenh && (
+                <div>
+                  <span className="text-gray-500 font-medium">Tiền sử bệnh: </span>
+                  <span className="text-gray-800">{patientSummary.tienSuBenh}</span>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 3. Thẻ Nhắc Hẹn Tái Khám & Đặt Lịch Nhanh 1-Chạm */}
@@ -912,13 +752,13 @@ export default function ChatAiPage() {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-gray-900 text-sm sm:text-base">Trợ lý sức khỏe AI 24/7</h3>
+                  <h3 className="font-bold text-gray-900 text-sm sm:text-base">Trợ lý Đọc Bệnh Án AI</h3>
                   <span className="flex items-center gap-1 text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> Trực tuyến
                   </span>
                 </div>
                 <p className="text-[11px] text-gray-500">
-                  Tư vấn cá nhân hóa dựa trên dữ liệu bệnh án & đơn thuốc thực tế của bạn
+                  Đọc và giải thích thông tin bệnh án, chỉ số sinh hiệu &amp; kết quả xét nghiệm trong hồ sơ của bạn
                 </p>
               </div>
             </div>
@@ -969,7 +809,7 @@ export default function ChatAiPage() {
                         {/* Nút Nghe giọng đọc tiếng Việt cho câu trả lời của AI */}
                         <div className="mt-2 pt-2 border-t border-gray-100 flex items-center justify-between text-[11px] text-gray-400">
                           <span className="flex items-center gap-1">
-                            <span className="italic">Trợ lý sức khỏe AI</span>
+                            <span className="italic">Trợ lý Đọc Bệnh Án AI</span>
                             {msg.messageId && (
                               <>
                                 <button type="button" title="Hữu ích" onClick={() => handleDanhGia(idx, msg.messageId, 1)} className={`p-1 rounded-md hover:bg-gray-100 ${msg.danhGia === 1 ? 'text-emerald-600' : ''}`}>
@@ -1014,7 +854,7 @@ export default function ChatAiPage() {
             {loading && (
               <div className="flex items-center gap-2 text-xs text-blue-700 font-medium bg-blue-50 border border-blue-100 rounded-xl px-3.5 py-2.5 w-fit shadow-xs">
                 <Bot className="h-4 w-4 animate-spin text-blue-600" />
-                <span>Bác sĩ AI đang đối chiếu dữ liệu bệnh án và soạn câu trả lời...</span>
+                <span>Trợ lý AI đang đối chiếu dữ liệu bệnh án của bạn...</span>
               </div>
             )}
           </div>
@@ -1064,7 +904,7 @@ export default function ChatAiPage() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={isListening ? 'Đang lắng nghe bạn nói...' : 'Hỏi về bệnh án, đơn thuốc, chế độ ăn...'}
+              placeholder={isListening ? 'Đang lắng nghe bạn nói...' : 'Hỏi về bệnh án, chỉ số sinh hiệu, kết quả xét nghiệm của bạn...'}
               className="flex-1 rounded-xl border border-gray-300 px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white"
             />
 

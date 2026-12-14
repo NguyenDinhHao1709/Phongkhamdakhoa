@@ -1,6 +1,6 @@
 import {
   Entity, PrimaryGeneratedColumn, Column,
-  ManyToOne, OneToMany, JoinColumn, CreateDateColumn,
+  ManyToOne, JoinColumn, CreateDateColumn,
 } from 'typeorm';
 import { Aes256Transformer } from '../aes-256.transformer';
 
@@ -71,6 +71,12 @@ export class BenhAnKham {
 
   @Column({ name: 'chan_doan_xac_dinh', type: 'text', nullable: true, transformer: new Aes256Transformer() })
   chanDoanXacDinh: string;
+
+  @Column({ name: 'ma_icd10', length: 50, nullable: true })
+  maIcd10: string;
+
+  @Column({ name: 'ket_qua_kham', type: 'text', nullable: true, transformer: new Aes256Transformer() })
+  ketQuaKham: string;
 
   @Column({ name: 'phuong_phap_dieu_tri', type: 'text', nullable: true, transformer: new Aes256Transformer() })
   phuongPhapDieuTri: string;
@@ -271,85 +277,11 @@ export class KetQuaXetNghiem {
   @Column({ name: 'don_vi', length: 50, nullable: true })
   donVi: string;
 
+  @Column({ name: 'ket_qua_chi_tiet', type: 'text', nullable: true })
+  ketQuaChiTiet: string;
+
   @Column({ name: 'nhan_xet', type: 'text', nullable: true })
   nhanXet: string;
-}
-
-@Entity('thuoc')
-export class Thuoc {
-  @PrimaryGeneratedColumn()
-  id: number;
-
-  @Column({ name: 'ma_thuoc', length: 20 })
-  maThuoc: string;
-
-  @Column({ name: 'ten_thuoc', length: 200 })
-  tenThuoc: string;
-
-  @Column({ name: 'ten_hoat_chat', length: 200, nullable: true })
-  tenHoatChat: string;
-
-  @Column({ name: 'don_vi_tinh', length: 30 })
-  donViTinh: string;
-
-  @Column({ name: 'ham_luong', length: 50, nullable: true })
-  hamLuong: string;
-
-  @Column({ name: 'duong_dung', length: 100, nullable: true })
-  duongDung: string;
-
-  @Column({ name: 'gia_ban', type: 'decimal', precision: 12, scale: 2, default: 0 })
-  giaBan: number;
-
-  @Column({ name: 'ton_kho_tong', default: 0 })
-  tonKhoTong: number;
-
-  @Column({ name: 'mo_ta', type: 'text', nullable: true })
-  moTa: string;
-}
-
-@Entity('don_thuoc')
-export class DonThuoc {
-  @PrimaryGeneratedColumn()
-  id: number;
-
-  @Column({ name: 'benh_an_kham_id' })
-  benhAnKhamId: number;
-
-  @CreateDateColumn({ name: 'ngay_ke' })
-  ngayKe: Date;
-
-  @OneToMany(() => DonThuocChiTiet, (ct) => ct.donThuoc)
-  chiTiet: DonThuocChiTiet[];
-}
-
-@Entity('don_thuoc_chi_tiet')
-export class DonThuocChiTiet {
-  @PrimaryGeneratedColumn()
-  id: number;
-
-  @Column({ name: 'don_thuoc_id' })
-  donThuocId: number;
-
-  @ManyToOne(() => DonThuoc, (dt) => dt.chiTiet)
-  @JoinColumn({ name: 'don_thuoc_id' })
-  donThuoc: DonThuoc;
-
-  @Column({ name: 'thuoc_id' })
-  thuocId: number;
-
-  @ManyToOne(() => Thuoc)
-  @JoinColumn({ name: 'thuoc_id' })
-  thuoc: Thuoc;
-
-  @Column({ name: 'so_luong' })
-  soLuong: number;
-
-  @Column({ name: 'lieu_dung', length: 200, nullable: true })
-  lieuDung: string;
-
-  @Column({ name: 'so_ngay_dung', nullable: true })
-  soNgayDung: number;
 }
 
 @Entity('nhan_vien')

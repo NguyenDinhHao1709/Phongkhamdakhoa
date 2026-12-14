@@ -1,4 +1,4 @@
-import { BacSi, CauHinhTienCoc, DichVuXetNghiem, Thuoc } from './entities/clinical.entities';
+import { BacSi, CauHinhTienCoc, DichVuXetNghiem } from './entities/clinical.entities';
 
 // Từ khóa phải đứng thành từ riêng (tránh "nhiều" khớp "nhi", "kem" khớp "em")
 export function hasWord(text: string, words: string): boolean {
@@ -63,9 +63,9 @@ export function moTaPhiTrucTuyen(p?: CauHinhTienCoc): string {
   return `Phí khám online qua Video Call 1-1: **${vnd(p.phiKhamMacDinh)}/lượt**, thanh toán trước **${vnd(p.soTienCoc)} (${p.phanTramCoc}%)** qua mã QR PayOS khi đặt lịch; hủy lịch trước giờ hẹn tối thiểu **${p.thoiGianHuyHoanCocGio} giờ** được hoàn **${p.phanTramHoanCoc}% số tiền đã thanh toán**`;
 }
 
-/** Dữ liệu phòng khám (thuốc, dịch vụ, bác sĩ, biểu phí) đã nạp sẵn cho chat */
+/** Dữ liệu phòng khám (dịch vụ, bác sĩ, biểu phí) đã nạp sẵn cho chat */
 /** gioLamViec: các dòng "Ca Sáng: 08:00 – 12:00" lấy từ bảng ca_lam_viec (giám đốc cấu hình) */
-export type NguCanhPhongKham = { fixedText: string; thuocList: Thuoc[]; dichVuList: DichVuXetNghiem[]; bacSiList: BacSi[]; bieuPhi: BieuPhi; gioLamViec: string[]; expiresAt: number };
+export type NguCanhPhongKham = { fixedText: string; dichVuList: DichVuXetNghiem[]; bacSiList: BacSi[]; bieuPhi: BieuPhi; gioLamViec: string[]; expiresAt: number };
 
 export const KHOA_THEO_MA: Record<string, string> = {
   NHI: 'Nhi khoa', HH_TMH: 'Hô hấp / Tai Mũi Họng', CAP_CUU: 'Cấp cứu', TIM: 'Tim mạch', TH: 'Tiêu hóa',
@@ -73,11 +73,6 @@ export const KHOA_THEO_MA: Record<string, string> = {
 };
 // Dấu hiệu đe dọa tính mạng: luôn trả lời bằng luật ngay, không chờ AI
 export const RED_FLAG_RE = /(nguy kịch|co giật|hôn mê|ngất xỉu|ngất|thở khò khè nặng|tím tái|đột quỵ|chảy máu nhiều|nôn ra máu|ho ra máu|đau thắt ngực|thắt ngực|đau ngực dữ dội|ép ngực|liệt nửa người|méo miệng|khó thở dữ dội)/;
-
-/** Bỏ các cụm phủ định ("không mang thai", "chưa có bầu"...) để luật thai kỳ không bắt nhầm */
-export function boPhuDinhThaiKy(text: string): string {
-  return text.replace(/(không|ko|chưa|khong|chua)\s+(đang\s+|có\s+)?(mang thai|thai|bầu|cho con bú)/g, '');
-}
 
 export function boDau(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');

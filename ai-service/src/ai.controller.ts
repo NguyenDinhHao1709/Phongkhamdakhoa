@@ -165,43 +165,5 @@ export class AiController {
   goiYChuyenKhoa(@Body() body: { trieuChung: string }) {
     return this.aiService.goiYChuyenKhoa(body.trieuChung);
   }
-
-  // ─── 9. CLINICAL AI 3.2: COMPUTER VISION & ĐỌC KẾT QUẢ CLS ──────
-  @Post('analyze-lab-vision')
-  @ApiOperation({ summary: 'AI Computer Vision & Phân tích đa chỉ số Cận lâm sàng' })
-  analyzeLabVision(
-    @Body()
-    dto: {
-      benhAnKhamId?: number;
-      dsXetNghiem?: any[];
-      imageUrl?: string;
-      imageBase64?: string;
-      clinicalNote?: string;
-    },
-  ) {
-    return this.aiService.analyzeLabAndVision(dto || {});
-  }
-
-  // ─── 10. CLINICAL AI 3.3: KIỂM TRA TƯƠNG TÁC THUỐC & DỊ ỨNG ─────
-  @Post('check-drug-interactions')
-  @ApiOperation({ summary: 'Kiểm tra tương tác thuốc, dị ứng chéo và chức năng Gan/Thận thời gian thực' })
-  checkDrugInteractions(
-    @Body()
-    dto: {
-      benhAnKhamId?: number;
-      benhNhanId?: number;
-      chanDoan?: string;
-      diUng?: string;
-      medications: Array<{
-        thuocId?: number;
-        tenThuoc: string;
-        lieuDung?: string;
-        soLuong?: number;
-        soNgayDung?: number;
-      }>;
-    },
-  ) {
-    return this.aiService.checkDrugInteractions(dto || { medications: [] });
-  }
 }
 

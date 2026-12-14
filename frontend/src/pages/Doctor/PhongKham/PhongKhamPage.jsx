@@ -14,7 +14,7 @@ import { GIOI_TINH } from '../../../utils/constants';
 import NhanUuTienTre from '../../../components/Queue/NhanUuTienTre';
 import {
   Stethoscope, AlertTriangle, FileText, ClipboardList, FlaskConical,
-  CheckCircle2, ChevronRight, Activity, Plus, X, HeartPulse, Pill, Calendar, Clock, Search, Sparkles, Printer, Trash2, Volume2, Tv, Compass, MessageSquare
+  CheckCircle2, ChevronRight, Activity, Plus, X, HeartPulse, Pill, Calendar, Clock, Search, Printer, Trash2, Volume2, Tv, Compass, MessageSquare
 } from 'lucide-react';
 import { parseAttachmentUrls, toAttachmentUrl } from '../../../utils/fileAttachments';
 import { getFallbackServiceConfig, parseResultConfig, evaluateLabValue } from '../../../utils/labConfig';
@@ -869,15 +869,6 @@ function KhamBenhPanel({ luot, initialTab, onComplete, onUpdateLuot }) {
             <XetNghiemTab
               benhAnKhamId={activeBenhAnId}
               onOpenModal={handleOpenChiDinh}
-              onApplyLabConclusion={(conclusionText) => {
-                setForm((prev) => ({
-                  ...prev,
-                  ketQuaKham: prev.ketQuaKham
-                    ? `${prev.ketQuaKham}\n[CLS]: ${conclusionText}`
-                    : `[CLS]: ${conclusionText}`,
-                }));
-                setTab('kham');
-              }}
             />
           </div>
           <div className={tab === 'don_thuoc' ? 'block' : 'hidden'}>
@@ -919,8 +910,6 @@ function KhamBenhPanel({ luot, initialTab, onComplete, onUpdateLuot }) {
       {showDonThuocModal && activeBenhAnId && (
         <KeDonThuocModal
           benhAnKhamId={activeBenhAnId}
-          chanDoan={form.chanDoanXacDinh || form.chanDoanSoBo}
-          diUng={bn.diUng}
           onClose={() => setShowDonThuocModal(false)}
           onSuccess={() => {
             qc.invalidateQueries(['don-thuoc-benh-an', activeBenhAnId]);
@@ -1372,15 +1361,12 @@ function TaoChiDinhModal({ benhAnKhamId, luotId, onClose, onSuccess }) {
   );
 }
 
-/* ──── MODAL KÊ ĐƠN THUỐC ĐIỆN TỬ (LẤY THUỐC TỪ CSDL KHO DƯỢC + AI DDI SAFETY) ──── */
-function KeDonThuocModal({ benhAnKhamId, chanDoan, diUng, onClose, onSuccess }) {
+/* ──── MODAL KÊ ĐƠN THUỐC ĐIỆN TỬ (LẤY THUỐC TỪ CSDL KHO DƯỢC) ──── */
+function KeDonThuocModal({ benhAnKhamId, onClose, onSuccess }) {
   const [selectedItems, setSelectedItems] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [ghiChu, setGhiChu] = useState('');
   const [loading, setLoading] = useState(false);
-  const [aiSafetyResult, setAiSafetyResult] = useState(null);
-  const [checkingSafety, setCheckingSafety] = useState(false);
-  const [safetyError, setSafetyError] = useState(false);
 
   // Lấy danh mục thuốc từ CSDL Nhà Thuốc
   const { data: thuocData, isLoading } = useQuery({
@@ -1388,36 +1374,6 @@ function KeDonThuocModal({ benhAnKhamId, chanDoan, diUng, onClose, onSuccess }) 
     queryFn: () => apiGet(`/nha-thuoc/thuoc?search=${encodeURIComponent(searchTerm)}`),
   });
   const listThuoc = thuocData?.data || [];
-
-  // Tự động kiểm tra tương tác thuốc, dị ứng chéo và chức năng Gan/Thận theo thời gian thực
-  useEffect(() => {
-    if (selectedItems.length === 0) {
-      setAiSafetyResult(null);
-      setSafetyError(false);
-      return;
-    }
-    const timer = setTimeout(async () => {
-      setCheckingSafety(true);
-      try {
-        const res = await apiPost('/ai/check-drug-interactions', {
-          benhAnKhamId,
-          chanDoan,
-          diUng,
-          medications: selectedItems,
-        });
-        setAiSafetyResult(res?.data || null);
-        setSafetyError(!res?.data);
-      } catch (e) {
-        console.warn('Không thể kiểm tra tương tác thuốc AI:', e);
-        // Không giữ kết quả của đơn trước, không báo "an toàn" khi chưa kiểm tra được
-        setAiSafetyResult(null);
-        setSafetyError(true);
-      } finally {
-        setCheckingSafety(false);
-      }
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [selectedItems, benhAnKhamId, chanDoan, diUng]);
 
   const handleAddThuoc = (thuoc, lieuDung = 'Uống 1v x 2 lần/ngày sau ăn') => {
     if (selectedItems.some((i) => i.thuocId === thuoc.id)) return;
@@ -1477,12 +1433,6 @@ function KeDonThuocModal({ benhAnKhamId, chanDoan, diUng, onClose, onSuccess }) 
         return;
       }
     }
-    if (aiSafetyResult?.safetyStatus === 'nguy_hiem_cao') {
-      const ok = window.confirm(
-        '⚠️ CẢNH BÁO DƯỢC LÂM SÀNG NGHIÊM TRỌNG:\nĐơn thuốc hiện tại có tương tác thuốc hoặc nguy cơ dị ứng chéo mức độ cao. Bác sĩ có chắc chắn muốn tiếp tục lưu đơn thuốc này?',
-      );
-      if (!ok) return;
-    }
     setLoading(true);
     try {
       await apiPost('/nha-thuoc/don-thuoc', {
@@ -1510,7 +1460,7 @@ function KeDonThuocModal({ benhAnKhamId, chanDoan, diUng, onClose, onSuccess }) 
       <div className="w-full max-w-2xl bg-white rounded-2xl p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between border-b pb-3 flex-shrink-0">
           <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-            <Pill className="h-5 w-5 text-emerald-600" /> Kê Đơn Thuốc Điện Tử (CSDL Kho Dược + AI Dược Lâm Sàng)
+            <Pill className="h-5 w-5 text-emerald-600" /> Kê Đơn Thuốc Điện Tử (CSDL Kho Dược)
           </h3>
           <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600">
             <X className="h-5 w-5" />
@@ -1660,106 +1610,6 @@ function KeDonThuocModal({ benhAnKhamId, chanDoan, diUng, onClose, onSuccess }) 
               </div>
             )}
           </div>
-
-          {/* ─── TRỤ CỘT AI 3.3: KIỂM DUYỆT TƯƠNG TÁC THUỐC, DỊ ỨNG & GAN THẬN THỜI GIAN THỰC ─── */}
-          {selectedItems.length > 0 && (
-            <div
-              className={`rounded-xl border p-3.5 space-y-2.5 text-xs ${
-                aiSafetyResult?.safetyStatus === 'nguy_hiem_cao'
-                  ? 'bg-red-50 border-red-300 text-gray-900'
-                  : aiSafetyResult?.safetyStatus === 'can_than_trong'
-                  ? 'bg-amber-50 border-amber-300 text-gray-900'
-                  : 'bg-emerald-50/70 border-emerald-200 text-gray-900'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Sparkles
-                    className={`w-4 h-4 ${
-                      aiSafetyResult?.safetyStatus === 'nguy_hiem_cao'
-                        ? 'text-red-600'
-                        : aiSafetyResult?.safetyStatus === 'can_than_trong'
-                        ? 'text-amber-600'
-                        : 'text-emerald-600'
-                    }`}
-                  />
-                  <span className="font-bold text-xs">
-                    🛡️ AI Kiểm duyệt An toàn Dược lâm sàng (Tương tác thuốc • Dị ứng • Gan/Thận)
-                  </span>
-                </div>
-                {checkingSafety ? (
-                  <span className="text-[11px] text-gray-500 italic">Đang đối chiếu hồ sơ bệnh án...</span>
-                ) : aiSafetyResult ? (
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
-                      aiSafetyResult.safetyStatus === 'nguy_hiem_cao'
-                        ? 'bg-red-100 text-red-800 border-red-300'
-                        : aiSafetyResult.safetyStatus === 'can_than_trong'
-                        ? 'bg-amber-100 text-amber-800 border-amber-300'
-                        : 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                    }`}
-                  >
-                    Điểm an toàn: {aiSafetyResult.safetyScore}/100 •{' '}
-                    {aiSafetyResult.safetyStatus === 'nguy_hiem_cao'
-                      ? 'Cảnh báo Nghiêm trọng'
-                      : aiSafetyResult.safetyStatus === 'can_than_trong'
-                      ? 'Cần thận trọng'
-                      : 'Đơn thuốc An toàn'}
-                  </span>
-                ) : null}
-              </div>
-
-              {aiSafetyResult?.alerts?.length > 0 ? (
-                <div className="space-y-2">
-                  {aiSafetyResult.alerts.map((al, idx) => (
-                    <div
-                      key={idx}
-                      className={`p-2.5 rounded-lg border bg-white ${
-                        al.mucDo === 'nghiem_trong'
-                          ? 'border-red-300'
-                          : al.mucDo === 'trung_binh'
-                          ? 'border-amber-300'
-                          : 'border-blue-200'
-                      }`}
-                    >
-                      <div className="font-bold text-gray-900">{al.tieuDe}</div>
-                      <p className="text-gray-600 mt-0.5">{al.moTaChiTiet}</p>
-                      <p className="text-emerald-700 font-semibold mt-1">
-                        💡 Khuyến nghị xử trí: {al.khuyenNghiXuTri}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              ) : safetyError ? (
-                !checkingSafety && (
-                  <p className="text-amber-800 font-semibold">
-                    ⚠ Chưa kiểm tra được tương tác thuốc (dịch vụ AI đang khởi động hoặc lỗi). Bác sĩ tự rà soát đơn trước khi lưu.
-                  </p>
-                )
-              ) : (
-                !checkingSafety && (
-                  <p className="text-emerald-800">
-                    ✓ Không phát hiện tương tác thuốc bất lợi, phản ứng dị ứng chéo hay chống chỉ định trên chức năng Gan/Thận hiện tại của bệnh nhân.
-                  </p>
-                )
-              )}
-
-              {aiSafetyResult?.recommendedDoctorNote && (
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-gray-200/70">
-                  <span className="text-[11px] text-gray-600 truncate">
-                    Gợi ý lời dặn: {aiSafetyResult.recommendedDoctorNote}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setGhiChu(aiSafetyResult.recommendedDoctorNote)}
-                    className="shrink-0 px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-100 text-emerald-700 border border-emerald-300 font-semibold text-[11px] cursor-pointer"
-                  >
-                    ✍️ Điền vào Lời dặn
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">Lời dặn của Bác sĩ:</label>
@@ -2014,8 +1864,8 @@ function DynamicQueuePanel({ benhAnKhamId }) {
 
 /* ChiTietKetQuaXetNghiemRenderer được dùng chung từ components/Lab/ChiTietKetQuaXetNghiemRenderer */
 
-/* ──── TAB XÉT NGHIỆM (XEM KẾT QUẢ TỪ CSDL & TẠO CHỈ ĐỊNH + AI VISION) ──── */
-function XetNghiemTab({ benhAnKhamId, onOpenModal, onApplyLabConclusion }) {
+/* ──── TAB XÉT NGHIỆM (XEM KẾT QUẢ TỪ CSDL & TẠO CHỈ ĐỊNH) ──── */
+function XetNghiemTab({ benhAnKhamId, onOpenModal }) {
   const qc = useQueryClient();
   const [previewFile, setPreviewFile] = useState(null);
   const { data, isLoading } = useQuery({
@@ -2045,15 +1895,6 @@ function XetNghiemTab({ benhAnKhamId, onOpenModal, onApplyLabConclusion }) {
     <div className="space-y-4">
       {/* Dynamic Queue Routing Widget */}
       <DynamicQueuePanel benhAnKhamId={benhAnKhamId} />
-
-      {/* ─── TRỤ CỘT AI 3.2: COMPUTER VISION & PHÂN TÍCH ĐA CHỈ SỐ CẬN LÂM SÀNG ─── */}
-      {items.length > 0 && (
-        <AiLabVisionPanel
-          benhAnKhamId={benhAnKhamId}
-          items={items}
-          onApplyConclusion={onApplyLabConclusion}
-        />
-      )}
 
       <MedCard
         title="Danh sách chỉ định & Kết quả Cận lâm sàng"
@@ -2265,165 +2106,5 @@ function LichSuTab({ benhNhanId }) {
         </div>
       )}
     </MedCard>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════════
- * TRỤ CỘT AI 3.2: COMPUTER VISION & PHÂN TÍCH ĐA CHỈ SỐ CẬN LÂM SÀNG
- * ═══════════════════════════════════════════════════════════════════════════════ */
-function AiLabVisionPanel({ benhAnKhamId, items, onApplyConclusion }) {
-  const labStorageKey = `phong_kham_lab_ai_${benhAnKhamId || 'default'}`;
-  const [analysis, setAnalysis] = useState(() => {
-    try {
-      const saved = sessionStorage.getItem(labStorageKey);
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [loading, setLoading] = useState(false);
-
-  const handleAnalyzeLabs = async () => {
-    setLoading(true);
-    try {
-      const dsXetNghiem = (items || []).map(({ chiDinh, ketQua }) => ({
-        id: chiDinh?.id,
-        maDichVu: chiDinh?.dichVu?.maDichVu,
-        tenDichVu: chiDinh?.dichVu?.tenDichVu,
-        loai: chiDinh?.dichVu?.loai,
-        trangThai: chiDinh?.trangThai,
-        giaTri: ketQua?.giaTri,
-        donVi: ketQua?.donVi,
-        ketQuaChiTiet: ketQua?.ketQuaChiTiet,
-        nhanXet: ketQua?.nhanXet,
-        tepDinhKem: ketQua?.tepDinhKem,
-      }));
-      const res = await apiPost('/ai/analyze-lab-vision', {
-        benhAnKhamId,
-        dsXetNghiem,
-      });
-      const nextAnalysis = res?.data || null;
-      setAnalysis(nextAnalysis);
-      if (nextAnalysis) {
-        try {
-          sessionStorage.setItem(labStorageKey, JSON.stringify(nextAnalysis));
-        } catch {}
-      }
-    } catch (e) {
-      console.error('Lỗi phân tích AI Cận lâm sàng:', e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="rounded-xl border border-purple-200 bg-purple-50/40 p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center shadow-2xs">
-            <FlaskConical className="w-4 h-4" />
-          </div>
-          <div>
-            <h4 className="font-bold text-sm text-gray-900">
-              Phân tích Kết quả Cận lâm sàng
-            </h4>
-            <p className="text-[11px] text-gray-500">
-              Đối chiếu chỉ số với khoảng tham chiếu, tính eGFR (CKD-EPI 2021), tỷ số AST/ALT và tổng hợp kết luận chẩn đoán hình ảnh
-            </p>
-          </div>
-        </div>
-
-        <MedButton
-          type="button"
-          variant="primary"
-          size="sm"
-          loading={loading}
-          leftIcon={<Search className="w-3.5 h-3.5" />}
-          onClick={handleAnalyzeLabs}
-        >
-          Phân tích kết quả
-        </MedButton>
-      </div>
-
-      {analysis && (
-        <div className="space-y-3 pt-2 border-t border-purple-200/70 text-xs">
-          {/* Bảng các chỉ số vượt ngưỡng tham chiếu */}
-          {analysis.abnormalBiomarkers?.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="font-bold text-gray-900">
-                ⚠️ Phát hiện {analysis.abnormalBiomarkers.length} chỉ số ngoài khoảng tham chiếu:
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                {analysis.abnormalBiomarkers.map((bm, i) => (
-                  <div key={i} className="p-2.5 rounded-lg bg-white border border-amber-300 flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-bold text-gray-900">
-                        {bm.chiSo}: <span className="text-red-600">{bm.giaTri}</span>
-                      </div>
-                      <div className="text-[11px] text-gray-500">Tham chiếu chuẩn: {bm.khoangThamChieu}</div>
-                      <div className="text-[11px] text-amber-800 mt-0.5">{bm.yNghiaLamSang}</div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded bg-red-100 text-red-700 font-bold text-[10px] shrink-0">
-                      {bm.huong === 'thap' ? 'Thấp (L)' : 'Cao (H)'}
-                      {bm.mucDo === 'nguy_kich' && ' · Báo động'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Chỉ số dẫn xuất y khoa (eGFR, AST/ALT) */}
-          {analysis.derivedIndices?.length > 0 && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {analysis.derivedIndices.map((di, i) => (
-                <div key={i} className="p-2.5 rounded-lg bg-white border border-blue-200">
-                  <div className="font-bold text-blue-800">
-                    🧮 {di.tenChiSo}: <span className="text-gray-900">{di.giaTri}</span>
-                  </div>
-                  <div className="text-[11px] text-gray-600 mt-0.5">{di.danhGia}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Phát hiện Hình ảnh học (X-Quang / Siêu âm / ECG) */}
-          {analysis.imagingFindings?.length > 0 && (
-            <div className="space-y-1.5">
-              <div className="font-bold text-gray-900">🖼️ Kết luận Chẩn đoán hình ảnh / Thăm dò chức năng:</div>
-              {analysis.imagingFindings.map((img, i) => (
-                <div key={i} className="p-2.5 rounded-lg bg-white border border-gray-200 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-purple-700">{img.tenDichVu}</span>
-                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded ${img.mucDo === 'bat_thuong' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-700'}`}>
-                      {img.mucDo === 'bat_thuong' ? 'Bất thường' : 'Bình thường'}
-                    </span>
-                  </div>
-                  <div className="text-gray-800 font-medium">{img.phatHien}</div>
-                  <div className="text-[11px] text-gray-500">{img.khuyenNghi}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Kết luận tổng hợp + Nút chèn vào Bệnh án */}
-          <div className="p-3 rounded-xl bg-white border border-purple-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="font-bold text-gray-900">📌 Nhận định Tổng hợp Cận lâm sàng:</div>
-              <p className="text-gray-700 mt-0.5">{analysis.clinicalConclusion}</p>
-            </div>
-            {onApplyConclusion && (
-              <button
-                type="button"
-                onClick={() => onApplyConclusion(analysis.clinicalConclusion)}
-                className="shrink-0 px-3 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-xs transition cursor-pointer"
-              >
-                📋 Chèn nhận định vào Kết quả khám
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
   );
 }
