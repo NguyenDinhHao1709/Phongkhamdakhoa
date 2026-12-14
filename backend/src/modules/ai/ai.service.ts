@@ -160,10 +160,6 @@ export class AiService {
     return this.forwardPost('goi-y-chuyen-khoa', { trieuChung });
   }
 
-  clinicalProtocolRag(body: any) {
-    return this.forwardPost('clinical-protocol-rag', body);
-  }
-
   analyzeLabVision(body: any) {
     return this.forwardPost('analyze-lab-vision', body);
   }

@@ -176,7 +176,7 @@ Cột "FR" tham chiếu yêu cầu chi tiết ở mục 4.
 | Phòng khám: xem hàng đợi, gọi số / gọi lại qua loa, đánh dấu vắng mặt | FR-TN-07, 09 |
 | Khám: sinh hiệu, triệu chứng, khám lâm sàng, chẩn đoán sơ bộ và ICD-10 | FR-KB-01…03 |
 | Chỉ định CLS, xem kết quả và gợi ý đọc kết quả bằng AI | FR-CLS-01, FR-AI-04 |
-| Kê đơn thuốc, kiểm tra tương tác thuốc, tra phác đồ (AI) | FR-KB-04, FR-AI-04 |
+| Kê đơn thuốc, kiểm tra tương tác thuốc (AI) | FR-KB-04, FR-AI-04 |
 | Kết thúc khám, hẹn tái khám, in phiếu khám và đơn thuốc | FR-KB-05, 06 |
 | Tra cứu hồ sơ bệnh án của bệnh nhân | FR-KB-07 |
 | Khám trực tuyến: vào phòng video, chat/gửi tệp, kết luận tư vấn | FR-TV-01…04 |
@@ -222,7 +222,7 @@ Cột "FR" tham chiếu yêu cầu chi tiết ở mục 4.
 | Chức năng | FR |
 |---|---|
 | Dashboard KPI, báo cáo tài chính, báo cáo toàn diện | FR-QL-06 |
-| Dự báo lượng bệnh nhân và nhu cầu thuốc | FR-AI-03, FR-NT-04 |
+| Dự báo lượng bệnh nhân và nhu cầu thuốc; xem độ chính xác gợi ý chuyên khoa của AI | FR-AI-03, FR-NT-04, FR-AI-02 |
 | Quản lý bảng giá dịch vụ khám/CLS; cấu hình phí khám, cọc, hoàn cọc, BHYT | FR-QL-01, 02 |
 | Xếp lịch làm việc, phân ca tự động | FR-QL-04 |
 | Quản lý chấm công, chấm công thủ công | FR-QL-05 |
@@ -244,7 +244,6 @@ Cột "FR" tham chiếu yêu cầu chi tiết ở mục 4.
 | Sao lưu CSDL ra file `.sql` | FR-QL-07 |
 | Nhật ký hệ thống: tra cứu, thống kê, xuất file | FR-AUTH-05 |
 | Cài đặt chấm công (WiFi/IP được phép) | FR-QL-05 |
-| Thao tác thay các vai trò nghiệp vụ (tiếp nhận, khám, CLS, nhà thuốc) khi cần hỗ trợ | — |
 
 ### 3.10 Kiosk (A10) và Màn hình gọi số (A11)
 
@@ -408,7 +407,7 @@ Mức ưu tiên: **C** = bắt buộc, **M** = nên có.
 | FR-AI-01 | Chatbot tư vấn sức khỏe cho bệnh nhân (Gemini, có bộ nhớ đệm, lưu lịch sử, phản hồi câu trả lời) | M |
 | FR-AI-02 | Phân luồng chuyên khoa theo triệu chứng (Gemini + mô hình phân loại python-ml) cho khách, bệnh nhân, lễ tân | M |
 | FR-AI-03 | Dự báo lượng bệnh nhân theo ngày | M |
-| FR-AI-04 | Hỗ trợ bác sĩ: tra phác đồ (RAG), đọc ảnh kết quả xét nghiệm, kiểm tra tương tác thuốc | M |
+| FR-AI-04 | Hỗ trợ bác sĩ: phân tích kết quả xét nghiệm, kiểm tra tương tác thuốc | M |
 
 ---
 
@@ -545,7 +544,7 @@ Lưu trữ: dữ liệu nhạy cảm được mã hóa AES-256 ở tầng ứng 
 | EI-02 | WebSocket (Socket.IO) | Cập nhật hàng đợi, thông báo, tín hiệu WebRTC (`call:*`), chat nội bộ |
 | EI-03 | PayOS | Tạo link thanh toán, kiểm tra trạng thái, webhook xác nhận |
 | EI-04 | SMTP | Gửi OTP, nhắc lịch, thông báo |
-| EI-05 | Google Gemini | Chatbot, phân luồng, RAG phác đồ, đọc ảnh xét nghiệm (qua ai-service) |
+| EI-05 | Google Gemini | Chatbot, phân luồng, phân tích xét nghiệm (qua ai-service) |
 | EI-06 | python-ml (FastAPI) | Dự báo lượng bệnh nhân và nhu cầu thuốc, phân loại chuyên khoa, xác thực khuôn mặt |
 | EI-07 | office-service | Chat và cộng tác nội bộ nhân viên |
 | EI-08 | Cloudinary | Lưu tệp đính kèm, ảnh chấm công |

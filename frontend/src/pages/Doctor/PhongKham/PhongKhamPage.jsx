@@ -442,7 +442,6 @@ function KhamBenhPanel({ luot, initialTab, onComplete, onUpdateLuot }) {
     onSuccess: () => {
       try {
         sessionStorage.removeItem(draftStorageKey);
-        sessionStorage.removeItem(`phong_kham_rag_${luot?.id}`);
       } catch {}
       qc.invalidateQueries(['tiep-nhan']);
       onComplete();
@@ -750,27 +749,6 @@ function KhamBenhPanel({ luot, initialTab, onComplete, onUpdateLuot }) {
                   />
                 </div>
 
-                {/* ─── TRỤ CỘT AI 3.1: RAG TRÊN PHÁC ĐỒ CHẨN ĐOÁN & ĐIỀU TRỊ BỘ Y TẾ ─── */}
-                <ClinicalRagAssistantPanel
-                  benhAnKhamId={activeBenhAnId}
-                  luotTiepNhanId={luot.id}
-                  trieuChung={form.trieuChung}
-                  chanDoanSoBo={form.chanDoanSoBo}
-                  chanDoanXacDinh={form.chanDoanXacDinh}
-                  sinhHieu={sinhHieu}
-                  diUng={bn.diUng}
-                  onApplyProtocol={(suggested) => {
-                    setForm((prev) => ({
-                      ...prev,
-                      chanDoanSoBo: suggested.chanDoanSoBoGoiY || prev.chanDoanSoBo,
-                      chanDoanXacDinh: suggested.chanDoanXacDinhGoiY || prev.chanDoanXacDinh,
-                      ketQuaKham: suggested.ketQuaKhamGoiY || prev.ketQuaKham,
-                      phuongPhapDieuTri: suggested.phuongPhapDieuTriGoiY || prev.phuongPhapDieuTri,
-                      ghiChu: suggested.ghiChuGoiY || prev.ghiChu,
-                    }));
-                  }}
-                />
-
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1.5">Chẩn đoán sơ bộ</label>
                   <textarea
@@ -943,7 +921,6 @@ function KhamBenhPanel({ luot, initialTab, onComplete, onUpdateLuot }) {
           benhAnKhamId={activeBenhAnId}
           chanDoan={form.chanDoanXacDinh || form.chanDoanSoBo}
           diUng={bn.diUng}
-          phacDo={docPhacDoDaGoiY(luot.id)}
           onClose={() => setShowDonThuocModal(false)}
           onSuccess={() => {
             qc.invalidateQueries(['don-thuoc-benh-an', activeBenhAnId]);
@@ -1395,34 +1372,8 @@ function TaoChiDinhModal({ benhAnKhamId, luotId, onClose, onSuccess }) {
   );
 }
 
-/** Phác đồ mà panel AI gợi ý gần nhất cho lượt khám (panel lưu ở sessionStorage) */
-function docPhacDoDaGoiY(luotId) {
-  try {
-    const top = JSON.parse(sessionStorage.getItem(`phong_kham_rag_${luotId}`) || 'null')?.topProtocol;
-    return top?.phacDoDieuTri?.thuocDauTay?.length ? top : null;
-  } catch {
-    return null;
-  }
-}
-
-// Chữ thường, bỏ dấu, bỏ "e" cuối: "Amlodipine" khớp tên kho "Amlodipin"
-const chuanHoaHoatChat = (s) =>
-  (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/e$/, '');
-
-/** "Amlodipine 5mg hoặc Losartan 50mg / Perindopril 5mg" → ['Amlodipine', 'Losartan', 'Perindopril'] */
-function tachHoatChat(text) {
-  return [
-    ...new Set(
-      (text || '')
-        .split(/\s+hoặc\s+|[/;,+()±]/i)
-        .map((p) => p.trim().replace(/^hoặc\s+/i, '').split(/\s+\d/)[0].trim())
-        .filter((p) => p.length >= 4 && !/^\d/.test(p)),
-    ),
-  ];
-}
-
 /* ──── MODAL KÊ ĐƠN THUỐC ĐIỆN TỬ (LẤY THUỐC TỪ CSDL KHO DƯỢC + AI DDI SAFETY) ──── */
-function KeDonThuocModal({ benhAnKhamId, chanDoan, diUng, phacDo, onClose, onSuccess }) {
+function KeDonThuocModal({ benhAnKhamId, chanDoan, diUng, onClose, onSuccess }) {
   const [selectedItems, setSelectedItems] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [ghiChu, setGhiChu] = useState('');
@@ -1437,25 +1388,6 @@ function KeDonThuocModal({ benhAnKhamId, chanDoan, diUng, phacDo, onClose, onSuc
     queryFn: () => apiGet(`/nha-thuoc/thuoc?search=${encodeURIComponent(searchTerm)}`),
   });
   const listThuoc = thuocData?.data || [];
-
-  // Toàn bộ kho (dùng chung cache với danh sách lúc chưa tìm kiếm) để đối chiếu thuốc gợi ý theo phác đồ
-  const { data: khoData } = useQuery({
-    queryKey: ['thuoc-list-doctor', ''],
-    queryFn: () => apiGet('/nha-thuoc/thuoc?search='),
-    enabled: !!phacDo,
-  });
-  const goiYTheoPhacDo = (phacDo?.phacDoDieuTri?.thuocDauTay || []).map((nhom) => ({
-    ...nhom,
-    hoatChat: tachHoatChat(nhom.hoatChatGoiY).map((ten) => {
-      const key = chuanHoaHoatChat(ten);
-      return {
-        ten,
-        thuocTrongKho: (khoData?.data || []).filter((t) =>
-          [t.tenHoatChat, t.tenThuoc].some((s) => chuanHoaHoatChat(s).includes(key)),
-        ),
-      };
-    }),
-  }));
 
   // Tự động kiểm tra tương tác thuốc, dị ứng chéo và chức năng Gan/Thận theo thời gian thực
   useEffect(() => {
@@ -1586,53 +1518,6 @@ function KeDonThuocModal({ benhAnKhamId, chanDoan, diUng, phacDo, onClose, onSuc
         </div>
 
         <div className="flex-1 overflow-y-auto space-y-4 pr-1">
-          {/* Gợi ý thuốc theo phác đồ AI vừa tra cứu ở form khám */}
-          {phacDo ? (
-            <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2 text-xs">
-              <p className="font-bold text-indigo-900 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-indigo-600" />
-                Gợi ý thuốc theo phác đồ: {phacDo.tenBenh} ({phacDo.quyetDinhByt})
-              </p>
-              {goiYTheoPhacDo.map((nhom, idx) => (
-                <div key={idx} className="space-y-1">
-                  <p className="text-gray-700">
-                    <span className="font-semibold">{nhom.nhomThuoc}</span> — {nhom.lieuDungChuan}
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {nhom.hoatChat.map((hc) =>
-                      hc.thuocTrongKho.length === 0 ? (
-                        <span key={hc.ten} className="px-2 py-0.5 rounded-full border border-gray-200 bg-white text-gray-400">
-                          {hc.ten} (kho không có)
-                        </span>
-                      ) : (
-                        hc.thuocTrongKho.map((t) => {
-                          const stock = Number(t.tonKhoKhaDung ?? t.tonKhoTong ?? 0);
-                          const daChon = selectedItems.some((i) => i.thuocId === t.id);
-                          return (
-                            <button
-                              key={t.id}
-                              type="button"
-                              disabled={daChon || stock <= 0 || t.trangThai === 'ngung_kinh_doanh'}
-                              onClick={() => handleAddThuoc(t, nhom.lieuDungChuan)}
-                              className="px-2 py-0.5 rounded-full border border-indigo-300 bg-white text-indigo-700 font-semibold hover:bg-indigo-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              {daChon ? '✓' : '+'} {t.tenThuoc} ({stock > 0 ? `còn ${stock}` : 'hết'})
-                            </button>
-                          );
-                        })
-                      ),
-                    )}
-                  </div>
-                  {nhom.luuY && <p className="text-amber-700">⚠ {nhom.luuY}</p>}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-[11px] text-gray-500 italic">
-              Mẹo: bấm gợi ý phác đồ AI ở form khám trước để có gợi ý thuốc theo phác đồ Bộ Y tế.
-            </p>
-          )}
-
           {/* Ô tìm kiếm thuốc */}
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">Tìm & chọn thuốc từ kho dược:</label>
@@ -2380,226 +2265,6 @@ function LichSuTab({ benhNhanId }) {
         </div>
       )}
     </MedCard>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════════
- * TRỤ CỘT AI 3.1: RAG TRÊN PHÁC ĐỒ CHẨN ĐOÁN & ĐIỀU TRỊ CHUẨN BỘ Y TẾ
- * ═══════════════════════════════════════════════════════════════════════════════ */
-function ClinicalRagAssistantPanel({
-  benhAnKhamId,
-  luotTiepNhanId,
-  trieuChung,
-  chanDoanSoBo,
-  chanDoanXacDinh,
-  sinhHieu,
-  diUng,
-  onApplyProtocol,
-}) {
-  const ragStorageKey = `phong_kham_rag_${luotTiepNhanId || benhAnKhamId || 'default'}`;
-  const [ragData, setRagData] = useState(() => {
-    try {
-      const saved = sessionStorage.getItem(ragStorageKey);
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [loading, setLoading] = useState(false);
-  const [expanded, setExpanded] = useState(true);
-  const [ragError, setRagError] = useState('');
-
-  const handleRunRag = async () => {
-    setLoading(true);
-    setExpanded(true);
-    setRagError('');
-    try {
-      const res = await apiPost('/ai/clinical-protocol-rag', {
-        benhAnKhamId,
-        luotTiepNhanId,
-        trieuChung,
-        chanDoanSoBo,
-        chanDoanXacDinh,
-        sinhHieu,
-        diUng,
-      });
-      const nextData = res?.data || null;
-      setRagData(nextData);
-      if (nextData) {
-        try {
-          sessionStorage.setItem(ragStorageKey, JSON.stringify(nextData));
-        } catch {}
-      }
-    } catch (e) {
-      console.error('Lỗi gợi ý phác đồ:', e);
-      // Không giữ kết quả cũ (của triệu chứng trước) khi tra cứu lỗi
-      setRagData(null);
-      try {
-        sessionStorage.removeItem(ragStorageKey);
-      } catch {}
-      setRagError('Không lấy được gợi ý phác đồ (dịch vụ đang khởi động hoặc lỗi). Vui lòng thử lại sau ít phút.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const topProto = ragData?.topProtocol;
-
-  return (
-    <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-2xs">
-            <ClipboardList className="w-4 h-4" />
-          </div>
-          <div>
-            <h4 className="text-sm font-bold text-gray-900">
-              Gợi ý Phác đồ Điều trị Bộ Y tế
-            </h4>
-            <p className="text-[11px] text-gray-500">
-              Đối chiếu triệu chứng, sinh hiệu & tiền sử dị ứng với Phác đồ Chẩn đoán và Điều trị và Danh mục ICD-10 của Bộ Y tế
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {ragData && (
-            <button
-              type="button"
-              onClick={() => setExpanded(!expanded)}
-              className="text-xs font-semibold text-gray-600 hover:text-gray-900 px-2 py-1"
-            >
-              {expanded ? 'Thu gọn' : 'Mở rộng'}
-            </button>
-          )}
-          <MedButton
-            type="button"
-            variant="primary"
-            size="sm"
-            loading={loading}
-            leftIcon={<Search className="w-3.5 h-3.5" />}
-            onClick={handleRunRag}
-          >
-            Gợi ý phác đồ
-          </MedButton>
-        </div>
-      </div>
-
-      {ragError && (
-        <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-semibold flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{ragError}</span>
-        </div>
-      )}
-
-      {ragData && expanded && topProto && (
-        <div className="space-y-3 pt-2 border-t border-emerald-200/70 text-xs">
-          {/* Header Phác đồ khớp nhất */}
-          <div className="p-3 rounded-xl bg-white border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[11px] border border-emerald-300">
-                  Độ khớp triệu chứng: {Math.round(topProto.similarityScore * 100)}%
-                </span>
-                <span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-bold text-[11px] border border-blue-200">
-                  {topProto.quyetDinhByt}
-                </span>
-              </div>
-              <div className="text-sm font-bold text-gray-900">
-                Mã ICD-10 gợi ý: <span className="text-emerald-700">{topProto.maIcd10}</span>
-              </div>
-              {topProto.matchedSignals?.length > 0 && (
-                <div className="text-[11px] text-gray-500">
-                  Tín hiệu lâm sàng khớp: <span className="font-semibold text-gray-700">{topProto.matchedSignals.join(', ')}</span>
-                </div>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onApplyProtocol?.(ragData.suggestedFields)}
-              className="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-xs transition cursor-pointer"
-            >
-              ⚡ Áp dụng Mã ICD-10 & Phác đồ vào Bệnh án
-            </button>
-          </div>
-
-          {/* Cảnh báo dị ứng cá nhân hóa nếu có */}
-          {ragData.allergyAlert && (
-            <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-800 font-semibold flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-              <span>{ragData.allergyAlert}</span>
-            </div>
-          )}
-
-          {ragData.matchedProtocols?.length > 1 && (
-            <div className="p-2.5 rounded-lg bg-white border border-gray-200 text-gray-700">
-              <span className="font-semibold">Phác đồ khác cũng khớp: </span>
-              {ragData.matchedProtocols.slice(1).map((m) => m.maIcd10).join(' • ')}
-            </div>
-          )}
-
-          {/* Chi tiết Tiêu chuẩn Chẩn đoán & CLS khuyến nghị */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl bg-white border border-gray-200 space-y-1.5">
-              <div className="font-bold text-gray-900">📋 Tiêu chuẩn Chẩn đoán & Cận lâm sàng Bộ Y tế:</div>
-              <ul className="list-disc list-inside text-gray-600 space-y-1">
-                {(topProto.tieuChuanChanDoan || []).map((tc, i) => (
-                  <li key={i}>{tc}</li>
-                ))}
-              </ul>
-              <div className="pt-1">
-                <span className="font-semibold text-blue-700">CLS khuyến nghị: </span>
-                <span className="text-gray-700">{(topProto.canLamSangKhuyenNghi || []).join(' • ')}</span>
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-white border border-gray-200 space-y-1.5">
-              <div className="font-bold text-gray-900">💊 Phác đồ Điều trị Đầu tay (Bộ Y tế):</div>
-              <p className="text-gray-600">{topProto.phacDoDieuTri?.nguyenTac}</p>
-              <div className="space-y-1 pt-1">
-                {(topProto.phacDoDieuTri?.thuocDauTay || []).map((t, i) => (
-                  <div key={i} className="p-2 rounded-lg bg-gray-50 border border-gray-200">
-                    <div className="font-bold text-emerald-700">{t.hoatChatGoiY}</div>
-                    <div className="text-[11px] text-gray-700">{t.lieuDungChuan}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {ragData && expanded && (!topProto || ragData.icdSuggestions?.length > 0) && (
-        <div className="p-3 rounded-xl bg-white border border-amber-200 space-y-2 text-xs">
-          {!topProto && (
-            <div className="font-semibold text-amber-800 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              Chưa có phác đồ chi tiết phù hợp trong kho ({ragData.totalKnowledgeBaseProtocols} phác đồ) — bác sĩ tự chẩn đoán.
-            </div>
-          )}
-          {ragData.icdSuggestions?.length > 0 ? (
-            <>
-              <div className="font-bold text-gray-900">📖 Mã ICD-10 tham khảo (Danh mục Bộ Y tế — bấm để điền chẩn đoán xác định):</div>
-              <div className="flex flex-wrap gap-1.5">
-                {ragData.icdSuggestions.map((icd) => (
-                  <button
-                    key={icd.code}
-                    type="button"
-                    onClick={() => onApplyProtocol?.({ chanDoanXacDinhGoiY: `${icd.code} - ${icd.name}` })}
-                    className="px-2 py-1 rounded-lg bg-gray-50 hover:bg-emerald-50 border border-gray-200 hover:border-emerald-300 text-gray-700 cursor-pointer"
-                  >
-                    <span className="font-bold text-emerald-700">{icd.code}</span> {icd.name}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            <div className="text-gray-500">Không tìm thấy mã ICD-10 tương ứng với triệu chứng đã nhập.</div>
-          )}
-        </div>
-      )}
-    </div>
   );
 }
 

@@ -166,25 +166,6 @@ export class AiController {
     return this.aiService.goiYChuyenKhoa(body.trieuChung);
   }
 
-  // ─── 8. CLINICAL AI 3.1: RAG PHÁC ĐỒ BỘ Y TẾ ───────────────────
-  @Post('clinical-protocol-rag')
-  @ApiOperation({ summary: 'RAG truy xuất Phác đồ Chẩn đoán & Điều trị chuẩn Bộ Y tế' })
-  clinicalProtocolRag(
-    @Body()
-    dto: {
-      benhAnKhamId?: number;
-      luotTiepNhanId?: number;
-      benhNhanId?: number;
-      trieuChung?: string;
-      chanDoanSoBo?: string;
-      chanDoanXacDinh?: string;
-      sinhHieu?: any;
-      diUng?: string;
-    },
-  ) {
-    return this.aiService.clinicalProtocolRag(dto || {});
-  }
-
   // ─── 9. CLINICAL AI 3.2: COMPUTER VISION & ĐỌC KẾT QUẢ CLS ──────
   @Post('analyze-lab-vision')
   @ApiOperation({ summary: 'AI Computer Vision & Phân tích đa chỉ số Cận lâm sàng' })
