@@ -14,7 +14,7 @@ import { GIOI_TINH } from '../../../utils/constants';
 import NhanUuTienTre from '../../../components/Queue/NhanUuTienTre';
 import {
   Stethoscope, AlertTriangle, FileText, ClipboardList, FlaskConical,
-  CheckCircle2, ChevronRight, Activity, Plus, X, HeartPulse, Pill, Calendar, Clock, Search, Printer, Trash2, Volume2, Tv, Compass, MessageSquare
+  CheckCircle2, ChevronRight, Activity, Plus, X, HeartPulse, Pill, Calendar, Clock, Search, Printer, Trash2, Volume2, Tv, Compass, MessageSquare, ArrowRightLeft
 } from 'lucide-react';
 import { parseAttachmentUrls, toAttachmentUrl } from '../../../utils/fileAttachments';
 import { getFallbackServiceConfig, parseResultConfig, evaluateLabValue } from '../../../utils/labConfig';
@@ -294,6 +294,7 @@ function KhamBenhPanel({ luot, initialTab, onComplete, onUpdateLuot }) {
   const [showChiDinhModal, setShowChiDinhModal] = useState(false);
   const [showDonThuocModal, setShowDonThuocModal] = useState(false);
   const [showTaiKhamModal, setShowTaiKhamModal] = useState(false);
+  const [showChuyenKhoaModal, setShowChuyenKhoaModal] = useState(false);
   const [showInPhieuKham, setShowInPhieuKham] = useState(false);
   const [showInDonThuoc, setShowInDonThuoc] = useState(false);
 
@@ -656,6 +657,17 @@ function KhamBenhPanel({ luot, initialTab, onComplete, onUpdateLuot }) {
             >
               + Hẹn tái khám
             </MedButton>
+            {['dang_kham', 'da_co_kq_cls'].includes(luot.trangThai) && (
+              <MedButton
+                variant="outline"
+                size="sm"
+                leftIcon={<ArrowRightLeft className="h-4 w-4 text-amber-600" />}
+                onClick={() => setShowChuyenKhoaModal(true)}
+                className="border-amber-300 text-amber-700 hover:bg-amber-50"
+              >
+                Chuyển chuyên khoa
+              </MedButton>
+            )}
             <MedButton
               variant="secondary"
               size="sm"
@@ -681,6 +693,21 @@ function KhamBenhPanel({ luot, initialTab, onComplete, onUpdateLuot }) {
           </div>
         </div>
       </MedCard>
+
+      {(luot.loaiLuot === 'luot_bo_sung' || luot.luotGocId) && (
+        <div className="flex items-start gap-3 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+          <ArrowRightLeft className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="min-w-0">
+            <p className="font-bold text-amber-950">Lượt chuyển chuyên khoa / Khám bổ sung</p>
+            <p className="text-xs text-amber-800 mt-0.5">
+              {luot.lyDoTaoLuot || luot.ghiChu || 'Bệnh nhân được chuyển từ chuyên khoa khác sang để tiếp tục thăm khám.'}
+            </p>
+            <p className="text-[11px] text-amber-700 mt-1">
+              Sinh hiệu từ lượt trước và lịch sử cận lâm sàng trong ngày đã được kế thừa trong hồ sơ để không phải thực hiện lại.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Sinh hiệu */}
       <MedCard
@@ -900,6 +927,23 @@ function KhamBenhPanel({ luot, initialTab, onComplete, onUpdateLuot }) {
           onSuccess={() => {
             setShowTaiKhamModal(false);
             alert('Đã đặt lịch tái khám hộ bệnh nhân thành công!');
+          }}
+        />
+      )}
+
+      {showChuyenKhoaModal && (
+        <ChuyenChuyenKhoaModal
+          luot={luot}
+          formKham={form}
+          hasClsOrDonThuoc={currentDsXn.length > 0 || !!currentDonThuoc}
+          onClose={() => setShowChuyenKhoaModal(false)}
+          onSuccess={() => {
+            try {
+              sessionStorage.removeItem(draftStorageKey);
+            } catch {}
+            setShowChuyenKhoaModal(false);
+            qc.invalidateQueries(['tiep-nhan']);
+            onComplete();
           }}
         />
       )}
@@ -1689,6 +1733,201 @@ function DatLichTaiKhamModal({ benhNhanId, onClose, onSuccess }) {
             <MedButton type="button" variant="ghost" size="sm" onClick={onClose}>Hủy</MedButton>
             <MedButton type="submit" variant="primary" size="sm" loading={loading}>
               Xác nhận đặt lịch
+            </MedButton>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+/* ──── MODAL CHUYỂN CHUYÊN KHOA (NỘI -> NGOẠI, KHÁM NỐI TIẾP) ──── */
+function ChuyenChuyenKhoaModal({ luot, formKham, hasClsOrDonThuoc, onClose, onSuccess }) {
+  const khoaHienTai = (luot?.chuyenKhoa || luot?.bacSi?.chuyenKhoa || 'Nội tổng quát').trim();
+  const { data: bsRes, isLoading: loadingDoctors } = useQuery({
+    queryKey: ['bac-si-public-transfer'],
+    queryFn: () => apiGet('/nhan-vien/bac-si-public'),
+  });
+  const allDoctors = bsRes?.data || [];
+  const specialties = Array.from(
+    new Set(
+      allDoctors
+        .map((d) => (d.chuyenKhoa || '').trim())
+        .filter((ck) => ck && ck.toLowerCase() !== khoaHienTai.toLowerCase()),
+    ),
+  );
+
+  const [chuyenKhoaDich, setChuyenKhoaDich] = useState('');
+  const [bacSiDichId, setBacSiDichId] = useState('');
+  const [hinhThuc, setHinhThuc] = useState(hasClsOrDonThuoc ? 'kham_them_chuyen_khoa' : 'phan_luong_nham');
+  const [lyDo, setLyDo] = useState('');
+  const [capCuu, setCapCuu] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const selectedSpecialty = chuyenKhoaDich || specialties[0] || '';
+  const filteredDoctors = allDoctors.filter(
+    (d) => (d.chuyenKhoa || '').trim().toLowerCase() === selectedSpecialty.toLowerCase(),
+  );
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedSpecialty) {
+      alert('Không tìm thấy chuyên khoa đích khả dụng.');
+      return;
+    }
+    if (!lyDo.trim()) {
+      alert('Vui lòng nhập lý do chuyển chuyên khoa.');
+      return;
+    }
+    if (hinhThuc === 'kham_them_chuyen_khoa' && !(formKham?.chanDoanXacDinh || '').trim()) {
+      alert('Khi chọn "Khám thêm chuyên khoa", vui lòng nhập Chẩn đoán xác định (kèm mã ICD-10) cho lượt khám hiện tại trước.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const payload = {
+        chuyenKhoaDich: selectedSpecialty,
+        hinhThuc,
+        lyDo: lyDo.trim(),
+        capCuu,
+      };
+      if (bacSiDichId) payload.bacSiDichId = Number(bacSiDichId);
+      if (hinhThuc === 'kham_them_chuyen_khoa') {
+        payload.trieuChung = formKham?.trieuChung || undefined;
+        payload.chanDoanSoBo = formKham?.chanDoanSoBo || undefined;
+        payload.chanDoanXacDinh = formKham?.chanDoanXacDinh || undefined;
+        payload.ketQuaKham = formKham?.ketQuaKham || undefined;
+        payload.ghiChuKham = formKham?.ghiChu || undefined;
+      }
+      const res = await apiPost(`/tiep-nhan/${luot.id}/chuyen-chuyen-khoa`, payload);
+      alert(res?.message || 'Chuyển chuyên khoa thành công!');
+      onSuccess();
+    } catch (err) {
+      alert(err?.error?.message || err?.message || 'Không thể chuyển chuyên khoa. Vui lòng kiểm tra lại.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/50 backdrop-blur-xs p-4">
+      <div className="w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl space-y-4">
+        <div className="flex items-center justify-between border-b pb-3">
+          <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+            <ArrowRightLeft className="h-5 w-5 text-amber-600" /> Chuyển Chuyên Khoa Tiếp Nhận
+          </h3>
+          <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="text-xs bg-gray-50 border border-gray-200 rounded-xl px-3.5 py-2.5 text-gray-700">
+          Bệnh nhân: <strong className="text-gray-900">{luot?.benhNhan?.hoTen}</strong> ({luot?.maSoThuTu}) · Đang khám tại:{' '}
+          <strong className="text-primary-700">{khoaHienTai}</strong>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Chuyên khoa đích *</label>
+            <select
+              value={selectedSpecialty}
+              onChange={(e) => {
+                setChuyenKhoaDich(e.target.value);
+                setBacSiDichId('');
+              }}
+              disabled={loadingDoctors || specialties.length === 0}
+              className="w-full rounded-lg border border-gray-300 bg-white py-2 px-3 text-sm focus:ring-2 focus:ring-primary-500"
+            >
+              {specialties.length === 0 ? (
+                <option value="">{loadingDoctors ? 'Đang tải chuyên khoa...' : 'Không có chuyên khoa khác'}</option>
+              ) : (
+                specialties.map((ck) => (
+                  <option key={ck} value={ck}>{ck}</option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Bác sĩ tiếp nhận (tùy chọn)</label>
+            <select
+              value={bacSiDichId}
+              onChange={(e) => setBacSiDichId(e.target.value)}
+              className="w-full rounded-lg border border-gray-300 bg-white py-2 px-3 text-sm focus:ring-2 focus:ring-primary-500"
+            >
+              <option value="">Tự động chọn bác sĩ đang trực ít người chờ nhất</option>
+              {filteredDoctors.map((bs) => (
+                <option key={bs.id} value={bs.id}>
+                  BS. {bs.hoTen} ({bs.chuyenKhoa})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-gray-700">Hình thức chuyển & xử lý viện phí *</label>
+            <label className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer ${hinhThuc === 'phan_luong_nham' ? 'border-amber-400 bg-amber-50/60' : 'border-gray-200'} ${hasClsOrDonThuoc ? 'opacity-60' : ''}`}>
+              <input
+                type="radio"
+                name="hinhThucChuyen"
+                value="phan_luong_nham"
+                checked={hinhThuc === 'phan_luong_nham'}
+                disabled={hasClsOrDonThuoc}
+                onChange={() => setHinhThuc('phan_luong_nham')}
+                className="mt-0.5"
+              />
+              <div className="text-xs">
+                <p className="font-semibold text-gray-900">Phân luồng nhầm / Chuyển hẳn ngay (chưa điều trị)</p>
+                <p className="text-gray-600 mt-0.5">
+                  Hủy lượt hiện tại, giữ nguyên tiền tạm ứng sang chuyên khoa mới để không thu 2 lần công khám.
+                  {hasClsOrDonThuoc ? ' (Không chọn được vì đã có CLS/đơn thuốc)' : ''}
+                </p>
+              </div>
+            </label>
+
+            <label className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer ${hinhThuc === 'kham_them_chuyen_khoa' ? 'border-primary-400 bg-primary-50/50' : 'border-gray-200'}`}>
+              <input
+                type="radio"
+                name="hinhThucChuyen"
+                value="kham_them_chuyen_khoa"
+                checked={hinhThuc === 'kham_them_chuyen_khoa'}
+                onChange={() => setHinhThuc('kham_them_chuyen_khoa')}
+                className="mt-0.5"
+              />
+              <div className="text-xs">
+                <p className="font-semibold text-gray-900">Khám thêm chuyên khoa (đã khám khoa này, cần khoa khác xử trí tiếp)</p>
+                <p className="text-gray-600 mt-0.5">
+                  Chốt phiếu khám & hóa đơn khoa hiện tại (cần ICD-10), mở lượt bổ sung tính 30% phí khám chuyên khoa thứ 2 theo quy định BHYT.
+                </p>
+              </div>
+            </label>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={capCuu}
+              onChange={(e) => setCapCuu(e.target.checked)}
+            />
+            Chuyển CẤP CỨU (đẩy lên đầu hàng đợi khoa đích & bỏ qua bước chờ đóng tạm ứng)
+          </label>
+
+          <div>
+            <label className="block text-xs font-semibold text-gray-700 mb-1">Lý do chuyển chuyên khoa *</label>
+            <textarea
+              rows={2}
+              value={lyDo}
+              onChange={(e) => setLyDo(e.target.value)}
+              placeholder="Ví dụ: Đau hố chậu phải nghi viêm ruột thừa cấp, chuyển Ngoại khoa xử trí..."
+              className="w-full rounded-lg border border-gray-300 py-2 px-3 text-sm focus:ring-2 focus:ring-primary-500"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t">
+            <MedButton type="button" variant="ghost" size="sm" onClick={onClose}>Hủy</MedButton>
+            <MedButton type="submit" variant="primary" size="sm" loading={loading}>
+              Xác nhận chuyển chuyên khoa
             </MedButton>
           </div>
         </form>

@@ -363,11 +363,11 @@ export class ThanhToanService {
       }
 
       // 2. Tổng hợp các khoản viện phí từ Phiếu Khám thực tế
-      const phiKham = await this.layPhiKham();
+      const { soTien: phiKham, laChuyenKhoaThuHai } = await this.layPhiKhamCuaLuot(luot);
       const items: Partial<HoaDonChiTiet>[] = [
         {
           loaiPhi: 'kham_benh',
-          moTa: 'Phí khám bệnh chuyên khoa',
+          moTa: laChuyenKhoaThuHai ? 'Phí khám chuyên khoa thứ 2 (30% theo quy định BHYT)' : 'Phí khám bệnh chuyên khoa',
           soLuong: 1,
           donGia: phiKham,
           thanhTien: phiKham,
@@ -774,6 +774,42 @@ export class ThanhToanService {
     return Number(rows[0]?.phi_kham_mac_dinh) || 150000;
   }
 
+  /**
+   * Phí khám thực tế của lượt: nếu là lượt khám bổ sung chuyên khoa thứ 2 trong ngày (gắn luot_goc_id chưa hủy)
+   * thì tính 30% mức phí khám gốc theo quy định BHYT/Bộ Y tế; ngược lại tính 100%.
+   */
+  private async layPhiKhamCuaLuot(luot: { loaiLuot?: string | null; luotGocId?: number | null }) {
+    const phiGoc = await this.layPhiKham();
+    if (luot?.loaiLuot === 'luot_bo_sung' && luot?.luotGocId) {
+      const [goc]: any[] = await this.hoaDonRepo.manager.query(
+        `SELECT id, trang_thai AS trangThai FROM luot_tiep_nhan WHERE id = ? LIMIT 1`,
+        [luot.luotGocId],
+      );
+      if (goc && goc.trangThai !== 'da_huy') {
+        return { soTien: Math.round(phiGoc * 0.3), laChuyenKhoaThuHai: true };
+      }
+    }
+    return { soTien: phiGoc, laChuyenKhoaThuHai: false };
+  }
+
+  /**
+   * Khi bác sĩ chuyển lượt do phân luồng nhầm (Nội -> Ngoại trước khi điều trị):
+   * chuyển luôn phiếu tạm ứng TU<luotGocId> sang mã TU<luotMoiId> để bệnh nhân không bị thu tạm ứng 2 lần.
+   */
+  async chuyenTamUngSangLuotMoi(luotGocId: number, luotMoiId: number, maSoThuTuMoi?: string) {
+    const tu = await this.hoaDonRepo.findOne({
+      where: {
+        maHoaDon: `${MA_TAM_UNG_QUAY}${luotGocId}`,
+        trangThai: In(['da_thanh_toan', 'cho_thanh_toan']),
+      },
+    });
+    if (!tu) return { daChuyen: false };
+    tu.maHoaDon = `${MA_TAM_UNG_QUAY}${luotMoiId}`;
+    tu.ghiChu = `${tu.ghiChu || ''} [Chuyển tạm ứng từ lượt #${luotGocId} sang ${maSoThuTuMoi || `#${luotMoiId}`} do phân luồng nhầm]`.trim();
+    const saved = await this.hoaDonRepo.save(tu);
+    return { daChuyen: true, trangThai: saved.trangThai };
+  }
+
   /** Tạm ứng đã thu thực tế của lượt khám: cọc đặt lịch (HDT…) + tạm ứng tại quầy (TU…) */
   /**
    * Bảng kê cho phiếu thu trước (CLS… / TU…), vốn không lưu chi tiết: dịch vụ theo giá niêm yết rồi trừ phần BHYT / tiền cọc,
@@ -803,7 +839,7 @@ export class ThanhToanService {
 
     // TU<id lượt>: phí khám, trừ tiền cọc đặt lịch (nếu có) và phần BHYT chi trả
     const luot = await this.tiepNhanRepo.findOne({ where: { id: Number(hd.maHoaDon.slice(MA_TAM_UNG_QUAY.length)) } });
-    const phiKham = await this.layPhiKham();
+    const phiKham = luot ? (await this.layPhiKhamCuaLuot(luot)).soTien : await this.layPhiKham();
     let coc = 0;
     let maCoc = '';
     if (luot?.lichHenId) {
@@ -851,7 +887,15 @@ export class ThanhToanService {
    * Phiếu đã hủy (vd. từng chuyển cấp cứu rồi bỏ) được mở lại.
    */
   async taoPhieuTamUngTaiQuay(
-    luot: { id: number; benhNhanId: number; maSoThuTu?: string; lichHenId?: number; doiTuongUuTien?: string },
+    luot: {
+      id: number;
+      benhNhanId: number;
+      maSoThuTu?: string;
+      lichHenId?: number | null;
+      doiTuongUuTien?: string | null;
+      loaiLuot?: string | null;
+      luotGocId?: number | null;
+    },
     hoTen?: string,
   ) {
     // Cấp cứu: khám ngay, không bắt đóng tiền trước (thu khi quyết toán)
@@ -865,7 +909,7 @@ export class ThanhToanService {
 
     // Có BHYT: chỉ thu trước phần đồng chi trả của phí khám, tránh thu dư rồi phải hoàn
     const benhNhan = await this.hoaDonRepo.manager.findOne(BenhNhan, { where: { id: luot.benhNhanId } });
-    const phiKham = await this.layPhiKham();
+    const { soTien: phiKham } = await this.layPhiKhamCuaLuot(luot);
     const phanBnTra = Math.round(phiKham * (1 - (tyLeBhyt(benhNhan, await this.layCauHinhBhyt(), phiKham) ?? 0)));
     const canThu = Math.max(0, phanBnTra - (await this.layTamUngCuaLuot(luot)).soTien);
     const mienThu = canThu === 0;
@@ -1020,7 +1064,7 @@ export class ThanhToanService {
         WHERE bak.luot_tiep_nhan_id = ? AND h.trang_thai != 'huy' AND cd.trang_thai != 'huy'`,
       [MA_PHI_CLS, luot.id],
     );
-    const phiKham = await this.layPhiKham();
+    const { soTien: phiKham } = await this.layPhiKhamCuaLuot(luot);
     const phanBnTraPhiKham = Math.round(phiKham * (1 - (tyLeBhyt(luot.benhNhan, cauHinh, phiKham) ?? 0)));
     return Math.max(0, daDong - phanBnTraPhiKham - Number(daCanTru?.tong || 0));
   }

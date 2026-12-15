@@ -7,7 +7,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import {
   TiepNhanService,
-  TaoTiepNhanDto, TiepNhanTaiQuayDto, GhiSinhHieuDto, DieuPhoiPhongDto, CapNhatTrangThaiTiepNhanDto, HuyLichHenDto,
+  TaoTiepNhanDto, TiepNhanTaiQuayDto, GhiSinhHieuDto, DieuPhoiPhongDto, CapNhatTrangThaiTiepNhanDto, HuyLichHenDto, ChuyenChuyenKhoaDto,
 } from './tiep-nhan.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -64,6 +64,18 @@ export class TiepNhanController {
   @Quyen('tiep_nhan.goi_so', 'kham_benh.kham')
   quaLuot(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any) {
     return this.service.quaLuot(id, user);
+  }
+
+  @Post(':id/chuyen-chuyen-khoa')
+  @Roles('bac_si', 'quan_tri_vien', 'quan_tri_vien_cap_cao')
+  @ApiOperation({ summary: 'Bác sĩ chuyển lượt đang khám sang chuyên khoa khác (vd: Nội -> Ngoại), hỗ trợ chuyển hẳn hoặc khám thêm chuyên khoa' })
+  @Quyen('kham_benh.kham')
+  chuyenChuyenKhoa(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ChuyenChuyenKhoaDto,
+    @CurrentUser() user: any,
+  ) {
+    return this.service.chuyenChuyenKhoa(id, dto, user);
   }
 
   @Get('hang-doi')

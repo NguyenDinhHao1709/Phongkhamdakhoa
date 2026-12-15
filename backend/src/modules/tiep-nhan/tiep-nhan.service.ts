@@ -7,12 +7,12 @@ import { Repository, Between, In, Not } from 'typeorm';
 import { LuotTiepNhan, SinhHieu, TrangThaiTiepNhan } from './entities/tiep-nhan.entity';
 import { LichSuGoiKham } from './entities/lich-su-goi-kham.entity';
 import { BenhNhan } from '../benh-nhan/entities/benh-nhan.entity';
-import { soTiepTheo, voiKhoaDb } from '../../common/utils/db-sequence.util';
+import { soTiepTheo, maHoSoTiepTheo, voiKhoaDb } from '../../common/utils/db-sequence.util';
 import { cheTen, timHoacTaoBenhNhan } from '../../common/utils/benh-nhan-theo-sdt.util';
 import {
   IsOptional, IsInt, IsPositive, IsString, IsDateString,
   IsNumber, Min, Max, IsEnum,
-  IsBoolean, IsIn,
+  IsBoolean, IsIn, IsNotEmpty, MaxLength,
 } from 'class-validator';
 import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
 import { LichHen, TrangThaiLichHen, MARKER_CHO_DUYET_HOAN, LOAI_DON_DUYET_HOAN_COC } from '../lich-hen/entities/lich-hen.entity';
@@ -171,6 +171,40 @@ import { QueueGateway } from './queue.gateway';
 import { ThongBaoService } from '../thong-bao/thong-bao.service';
 import { ThanhToanService, MA_TAM_UNG_QUAY, MA_PHI_CLS, soTienPhaiThu } from '../thanh-toan/thanh-toan.service';
 import { LichHenService } from '../lich-hen/lich-hen.service';
+import {
+  HoSoBenhAn, BenhAnKham, TrangThaiBenhAnKham, TrangThaiHoSo,
+} from '../ho-so-benh-an/entities/ho-so-benh-an.entity';
+
+export const HINH_THUC_CHUYEN_KHOA = ['phan_luong_nham', 'kham_them_chuyen_khoa'] as const;
+export type HinhThucChuyenKhoa = typeof HINH_THUC_CHUYEN_KHOA[number];
+
+export class ChuyenChuyenKhoaDto {
+  @ApiProperty({ description: 'Chuyên khoa đích cần chuyển sang (vd: Ngoại khoa)' })
+  @IsString() @IsNotEmpty() @MaxLength(100)
+  chuyenKhoaDich: string;
+
+  @ApiProperty({ enum: HINH_THUC_CHUYEN_KHOA, description: 'phan_luong_nham: chuyển hẳn không thu 2 lần phí khám; kham_them_chuyen_khoa: chốt khoa hiện tại & mở lượt chuyên khoa 2' })
+  @IsIn(HINH_THUC_CHUYEN_KHOA)
+  hinhThuc: HinhThucChuyenKhoa;
+
+  @ApiProperty({ description: 'Lý do chuyển chuyên khoa' })
+  @IsString() @IsNotEmpty() @MaxLength(255)
+  lyDo: string;
+
+  @ApiPropertyOptional({ description: 'Bác sĩ chuyên khoa đích (bỏ trống sẽ tự chọn người đang trực ít tải nhất)' })
+  @IsOptional() @IsInt() @IsPositive()
+  bacSiDichId?: number;
+
+  @ApiPropertyOptional({ description: 'Đẩy thẳng lên cấp cứu (bỏ qua bước chờ đóng tạm ứng)' })
+  @IsOptional() @IsBoolean()
+  capCuu?: boolean;
+
+  @ApiPropertyOptional() @IsOptional() @IsString() trieuChung?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() chanDoanSoBo?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() chanDoanXacDinh?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() ketQuaKham?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() ghiChuKham?: string;
+}
 
 // Lịch hẹn còn hiệu lực (hủy được)
 const LICH_CON_HIEU_LUC = [
@@ -2215,5 +2249,287 @@ export class TiepNhanService implements OnModuleInit {
   async uploadTelehealthVideo(file: Express.Multer.File) {
     if (!file) throw new BadRequestException('Vui lòng chọn video hợp lệ');
     return { url: await uploadToCloudinary(file.buffer, 'phongkham/telehealth', 'video') };
+  }
+
+  /**
+   * Chuyển bệnh nhân sang chuyên khoa khác khi đang khám (vd: Nội tổng quát -> Ngoại khoa).
+   * Hỗ trợ 2 hình thức:
+   * - phan_luong_nham: chưa chỉ định CLS/thuốc → hủy lượt cũ, chuyển tiền tạm ứng TU sang lượt khoa mới (chỉ tính 1 công khám).
+   * - kham_them_chuyen_khoa: chốt phiếu khám khoa hiện tại (bắt buộc ICD-10, không còn CLS treo), lập hóa đơn lượt cũ,
+   *   mở lượt bổ sung (loai_luot='luot_bo_sung', luot_goc_id=luot.id) với phí khám chuyên khoa thứ 2 = 30%.
+   * Cả hai hình thức đều tự kế thừa SinhHieu sang lượt mới và hỗ trợ đẩy cấp cứu (capCuu=true).
+   */
+  async chuyenChuyenKhoa(luotId: number, dto: ChuyenChuyenKhoaDto, user: any) {
+    const lyDo = sachLyDo(dto.lyDo || '');
+    if (!lyDo) {
+      throw new BadRequestException({ code: 'THIEU_LY_DO', message: 'Vui lòng nhập lý do chuyển chuyên khoa.' });
+    }
+    const chuyenKhoaDich = (dto.chuyenKhoaDich || '').trim();
+    if (!chuyenKhoaDich) {
+      throw new BadRequestException({ code: 'THIEU_CHUYEN_KHOA', message: 'Vui lòng chọn chuyên khoa đích.' });
+    }
+
+    return voiKhoaDb(this.luotRepo.manager.connection, `luot:${luotId}`, async () => {
+      const luotGoc = await this.luotRepo.findOne({
+        where: { id: luotId },
+        relations: ['benhNhan', 'bacSi', 'bacSi.nhanVien'],
+      });
+      if (!luotGoc) {
+        throw new NotFoundException({ code: 'LUOT_KHONG_TON_TAI', message: 'Không tìm thấy lượt tiếp nhận.' });
+      }
+      await assertBacSiPhuTrach(this.luotRepo.manager, user, luotGoc.bacSiId);
+
+      if (![TrangThaiTiepNhan.DANG_KHAM, TrangThaiTiepNhan.DA_CO_KQ_CLS].includes(luotGoc.trangThai)) {
+        throw new BadRequestException({
+          code: 'TRANG_THAI_KHONG_HOP_LE',
+          message: `Chỉ chuyển chuyên khoa khi lượt đang ở trạng thái "dang_kham" hoặc "da_co_kq_cls" (hiện tại: "${luotGoc.trangThai}").`,
+        });
+      }
+
+      const khoaGoc = (luotGoc.chuyenKhoa || luotGoc.bacSi?.chuyenKhoa || 'Nội tổng quát').trim();
+      if (khoaGoc.toLowerCase() === chuyenKhoaDich.toLowerCase()) {
+        throw new BadRequestException({
+          code: 'TRUNG_CHUYEN_KHOA',
+          message: `Bệnh nhân đang khám tại chuyên khoa "${khoaGoc}". Nếu chỉ đổi bác sĩ cùng khoa, vui lòng dùng điều phối phòng.`,
+        });
+      }
+
+      let targetDoctor: BacSi | null = null;
+      if (dto.bacSiDichId) {
+        targetDoctor = await this.bacSiRepo.findOne({
+          where: { id: dto.bacSiDichId },
+          relations: ['nhanVien'],
+        });
+        if (!targetDoctor) {
+          throw new NotFoundException({ code: 'BAC_SI_KHONG_TON_TAI', message: 'Không tìm thấy bác sĩ chuyên khoa đích.' });
+        }
+        if (!khopChuyenKhoa(targetDoctor.chuyenKhoa, chuyenKhoaDich.toLowerCase())) {
+          throw new BadRequestException({
+            code: 'BAC_SI_KHAC_CHUYEN_KHOA',
+            message: `Bác sĩ ${targetDoctor.nhanVien?.hoTen || `#${targetDoctor.id}`} thuộc chuyên khoa "${targetDoctor.chuyenKhoa}", không khớp "${chuyenKhoaDich}".`,
+          });
+        }
+      } else {
+        targetDoctor = await this.chonBacSiTheoChuyenKhoa(chuyenKhoaDich, false);
+        if (targetDoctor && !targetDoctor.nhanVien) {
+          targetDoctor = await this.bacSiRepo.findOne({
+            where: { id: targetDoctor.id },
+            relations: ['nhanVien'],
+          });
+        }
+      }
+      if (!targetDoctor) {
+        throw new BadRequestException({
+          code: 'KHONG_CO_BAC_SI_CHUYEN_KHOA',
+          message: `Hiện không có bác sĩ thuộc chuyên khoa "${chuyenKhoaDich}".`,
+        });
+      }
+
+      const phongKhamDichId = await this.phongCuaBacSi(targetDoctor);
+      const benhAnRepo = this.luotRepo.manager.getRepository(BenhAnKham);
+      const hoSoRepo = this.luotRepo.manager.getRepository(HoSoBenhAn);
+      let bak = await benhAnRepo.findOne({ where: { luotTiepNhanId: luotGoc.id } });
+
+      const clsRows: any[] = bak
+        ? await this.luotRepo.manager.query(
+            `SELECT cd.id, cd.trang_thai AS trangThai, dv.ten_dich_vu AS tenDichVu
+               FROM chi_dinh_can_lam_sang cd
+               LEFT JOIN dich_vu_xet_nghiem dv ON dv.id = cd.dich_vu_xet_nghiem_id
+              WHERE cd.benh_an_kham_id = ? AND cd.trang_thai != 'huy'`,
+            [bak.id],
+          )
+        : [];
+      const dtRows: any[] = bak
+        ? await this.luotRepo.manager.query(
+            `SELECT id FROM don_thuoc WHERE benh_an_kham_id = ?`,
+            [bak.id],
+          )
+        : [];
+
+      const uuTienMoi = dto.capCuu ? 'cap_cuu' : (luotGoc.doiTuongUuTien || null);
+      const maSoThuTuMoi = await this.generateNextSoThuTu();
+      let luotMoi: LuotTiepNhan;
+      let ketQuaTamUngText = '';
+
+      if (dto.hinhThuc === 'phan_luong_nham') {
+        if (clsRows.length > 0 || dtRows.length > 0) {
+          throw new BadRequestException({
+            code: 'DA_CO_DICH_VU_PHAT_SINH',
+            message: 'Lượt khám đã có chỉ định CLS hoặc đơn thuốc nên không thể chuyển diện phân luồng nhầm. Vui lòng chọn "Khám thêm chuyên khoa".',
+          });
+        }
+
+        const lichHenGocId = luotGoc.lichHenId || null;
+        luotMoi = await this.luotRepo.save(this.luotRepo.create({
+          benhNhanId: luotGoc.benhNhanId,
+          lichHenId: lichHenGocId,
+          tiepTanId: luotGoc.tiepTanId || null,
+          phongKhamId: phongKhamDichId,
+          bacSiId: targetDoctor.id,
+          chuyenKhoa: chuyenKhoaDich,
+          loaiLuot: 'luot_bo_sung',
+          luotGocId: luotGoc.id,
+          lyDoTaoLuot: `[Chuyển phân luồng nhầm từ ${khoaGoc}] ${lyDo}`.slice(0, 255),
+          doiTuongUuTien: uuTienMoi,
+          maSoThuTu: maSoThuTuMoi,
+          thoiGianDen: new Date(),
+          trangThai: TrangThaiTiepNhan.CHO_KHAM,
+          ghiChu: `Chuyển từ ${khoaGoc} (${luotGoc.maSoThuTu}) sang ${chuyenKhoaDich} (phân luồng nhầm). Lý do: ${lyDo} [Chuyên khoa: ${chuyenKhoaDich}]`,
+        }));
+
+        const chuyenTu = await this.thanhToanService.chuyenTamUngSangLuotMoi(luotGoc.id, luotMoi.id, maSoThuTuMoi);
+        if (dto.capCuu) {
+          await this.thanhToanService.chuyenCapCuu(luotMoi.id);
+          ketQuaTamUngText = 'Ca cấp cứu được đẩy thẳng vào đầu hàng đợi phòng tiếp nhận, không chờ đóng tạm ứng.';
+        } else if (chuyenTu.daChuyen) {
+          ketQuaTamUngText = chuyenTu.trangThai === 'da_thanh_toan'
+            ? 'Tiền tạm ứng đã đóng được giữ nguyên sang lượt mới, bệnh nhân không phải đóng lại.'
+            : 'Phiếu tạm ứng cũ đã được chuyển sang lượt mới.';
+        } else {
+          await this.thanhToanService.taoPhieuTamUngTaiQuay(luotMoi, luotGoc.benhNhan?.hoTen);
+        }
+
+        if (lichHenGocId) {
+          await this.lichHenRepo.update(
+            { id: lichHenGocId },
+            {
+              bacSiId: targetDoctor.id,
+              phongKhamId: phongKhamDichId,
+              trangThai: TrangThaiLichHen.DA_XAC_NHAN,
+            },
+          );
+          luotGoc.lichHenId = null;
+        }
+        luotGoc.trangThai = TrangThaiTiepNhan.DA_HUY;
+        luotGoc.ghiChu = `${luotGoc.ghiChu || ''}\n[Chuyển phân luồng nhầm sang ${chuyenKhoaDich} (${maSoThuTuMoi}): ${lyDo}]`.trim();
+        await this.luotRepo.save(luotGoc);
+
+        if (bak) {
+          bak.ghiChu = `${bak.ghiChu || ''}\n[Chuyển phân luồng nhầm sang ${chuyenKhoaDich} — lượt ${maSoThuTuMoi}: ${lyDo}]`.trim();
+          bak.trangThai = TrangThaiBenhAnKham.DA_HOAN_THANH;
+          bak.thoiGianKetThuc = new Date();
+          await benhAnRepo.save(bak);
+        }
+      } else {
+        // kham_them_chuyen_khoa: hoàn tất chuyên khoa hiện tại + tạo lượt bổ sung (30% phí khám chuyên khoa 2)
+        const clsChuaXong = clsRows.filter((c) => c.trangThai !== 'co_ket_qua');
+        if (clsChuaXong.length > 0) {
+          const tenDv = clsChuaXong.map((c) => c.tenDichVu || `CLS #${c.id}`).join(', ');
+          throw new BadRequestException({
+            code: 'CON_CHI_DINH_CLS_CHUA_CO_KET_QUA',
+            message: `Chưa thể chốt chuyên khoa hiện tại vì còn ${clsChuaXong.length} chỉ định CLS chưa có kết quả (${tenDv}).`,
+          });
+        }
+        const chanDoan = (dto.chanDoanXacDinh || bak?.chanDoanXacDinh || '').trim();
+        if (!chanDoan) {
+          throw new BadRequestException({
+            code: 'CHUA_NHAP_CHAN_DOAN_XAC_DINH',
+            message: 'Vui lòng nhập Chẩn đoán xác định (kèm mã ICD-10) cho chuyên khoa hiện tại trước khi chuyển khám thêm chuyên khoa khác.',
+          });
+        }
+
+        if (!bak) {
+          let hoSo = await hoSoRepo.findOne({ where: { benhNhanId: luotGoc.benhNhanId } });
+          if (!hoSo) {
+            hoSo = await hoSoRepo.save(hoSoRepo.create({
+              maHoSo: await maHoSoTiepTheo(hoSoRepo.manager),
+              benhNhanId: luotGoc.benhNhanId,
+              trangThai: TrangThaiHoSo.HOAT_DONG,
+            }));
+          }
+          bak = benhAnRepo.create({
+            hoSoBenhAnId: hoSo.id,
+            luotTiepNhanId: luotGoc.id,
+            bacSiId: luotGoc.bacSiId!,
+            hinhThucKham: 'truc_tiep',
+          });
+        }
+        if (dto.trieuChung !== undefined) bak.trieuChung = dto.trieuChung;
+        if (dto.chanDoanSoBo !== undefined) bak.chanDoanSoBo = dto.chanDoanSoBo;
+        bak.chanDoanXacDinh = chanDoan;
+        if (dto.ketQuaKham !== undefined) bak.ketQuaKham = dto.ketQuaKham;
+        const noteChuyen = `[Chuyển khám thêm ${chuyenKhoaDich} (${maSoThuTuMoi}): ${lyDo}]`;
+        bak.ghiChu = `${dto.ghiChuKham ?? bak.ghiChu ?? ''}\n${noteChuyen}`.trim();
+        bak.trangThai = TrangThaiBenhAnKham.DA_HOAN_THANH;
+        bak.thoiGianKetThuc = new Date();
+        await benhAnRepo.save(bak);
+
+        await this.thanhToanService.taoHoacCapNhatTuLuotKham(luotGoc.id);
+        await this.luotRepo.update({ id: luotGoc.id }, { trangThai: TrangThaiTiepNhan.CHO_THANH_TOAN });
+        await this.thanhToanService.tuQuyetToanNeuKhongPhaiThu(luotGoc.id).catch(() => false);
+
+        luotMoi = await this.luotRepo.save(this.luotRepo.create({
+          benhNhanId: luotGoc.benhNhanId,
+          lichHenId: null,
+          tiepTanId: luotGoc.tiepTanId || null,
+          phongKhamId: phongKhamDichId,
+          bacSiId: targetDoctor.id,
+          chuyenKhoa: chuyenKhoaDich,
+          loaiLuot: 'luot_bo_sung',
+          luotGocId: luotGoc.id,
+          lyDoTaoLuot: `[Khám thêm chuyên khoa từ ${khoaGoc}] ${lyDo}`.slice(0, 255),
+          doiTuongUuTien: uuTienMoi,
+          maSoThuTu: maSoThuTuMoi,
+          thoiGianDen: new Date(),
+          trangThai: TrangThaiTiepNhan.CHO_KHAM,
+          ghiChu: `Khám thêm chuyên khoa từ ${khoaGoc} (${luotGoc.maSoThuTu}) sang ${chuyenKhoaDich}. Lý do: ${lyDo} [Chuyên khoa: ${chuyenKhoaDich}]`,
+        }));
+
+        const phieuTuMoi = await this.thanhToanService.taoPhieuTamUngTaiQuay(luotMoi, luotGoc.benhNhan?.hoTen);
+        ketQuaTamUngText = dto.capCuu
+          ? 'Ca cấp cứu được đẩy thẳng vào đầu hàng đợi phòng tiếp nhận, không chờ đóng tạm ứng.'
+          : phieuTuMoi
+            ? 'Đã lập phiếu tạm ứng chuyên khoa thứ 2 (30% phí khám theo quy định BHYT) tại quầy thu ngân.'
+            : 'Bệnh nhân đã vào hàng đợi chuyên khoa tiếp nhận.';
+      }
+
+      // Kế thừa sinh hiệu từ lượt gốc sang lượt mới để không phải đo lại
+      const shGoc = await this.sinhHieuRepo.findOne({ where: { luotTiepNhanId: luotGoc.id } });
+      if (shGoc) {
+        await this.sinhHieuRepo.save(this.sinhHieuRepo.create({
+          luotTiepNhanId: luotMoi.id,
+          chieuCaoCm: shGoc.chieuCaoCm,
+          canNangKg: shGoc.canNangKg,
+          nhietDoC: shGoc.nhietDoC,
+          huyetApTamThu: shGoc.huyetApTamThu,
+          huyetApTamTruong: shGoc.huyetApTamTruong,
+          nhipTim: shGoc.nhipTim,
+          nhipTho: shGoc.nhipTho,
+          spo2: shGoc.spo2,
+          ghiChu: `${shGoc.ghiChu ? `${shGoc.ghiChu} · ` : ''}[Kế thừa từ lượt ${luotGoc.maSoThuTu}]`,
+          doLuc: shGoc.doLuc,
+          doBoiId: shGoc.doBoiId,
+        }));
+      }
+
+      // Thông báo cho bác sĩ chuyên khoa tiếp nhận
+      const nguoiNhanId = targetDoctor.nhanVien?.nguoiDungId;
+      if (nguoiNhanId) {
+        await this.thongBaoService.taoThongBao({
+          nguoiNhanId,
+          tieuDe: `Nhận bệnh nhân chuyển chuyên khoa (${chuyenKhoaDich})`,
+          noiDung: `Bệnh nhân ${luotGoc.benhNhan?.hoTen || ''} (${maSoThuTuMoi}) được chuyển từ ${khoaGoc}. Lý do: ${lyDo}.`,
+          loai: dto.capCuu ? 'cap_cuu' : 'kham_benh',
+          doiTuongBang: 'luot_tiep_nhan',
+          doiTuongId: luotMoi.id,
+        }).catch(() => {});
+      }
+
+      if (this.latestCallEvent?.id === luotGoc.id) {
+        this.latestCallEvent = null;
+      }
+      this.baoHangDoiThayDoi();
+
+      const tenBsDich = targetDoctor.nhanVien?.hoTen || 'Bác sĩ phụ trách';
+      return {
+        data: {
+          luotGocId: luotGoc.id,
+          luotMoi,
+          bacSiDich: tenBsDich,
+          hinhThuc: dto.hinhThuc,
+        },
+        message: `Đã chuyển bệnh nhân ${luotGoc.benhNhan?.hoTen || ''} sang ${chuyenKhoaDich} (${maSoThuTuMoi} — BS. ${tenBsDich}). ${ketQuaTamUngText}`.trim(),
+      };
+    });
   }
 }

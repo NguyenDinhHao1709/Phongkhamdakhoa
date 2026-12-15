@@ -126,6 +126,10 @@ Thứ tự gọi trong hàng đợi của một bác sĩ:
    - Kỹ thuật viên lấy mẫu, thực hiện, nhập kết quả, tải ảnh → lượt `da_co_kq_cls`, bác sĩ nhận kết quả.
    - Hủy chỉ định chưa thực hiện: phiếu chưa thu thì hủy; đã thu thì khoản đó được trừ vào viện phí khi quyết toán (dư thì hoàn). Sau khi hóa đơn quyết toán đã thanh toán thì không chỉ định thêm.
 3. Bác sĩ chẩn đoán xác định (ICD-10), kê đơn, hẹn tái khám, **kết thúc khám** → hệ thống lập hóa đơn trước; lập được thì lượt mới chuyển `cho_thanh_toan` (lỗi thì báo bác sĩ, ca khám giữ nguyên). Chỉ kết thúc được lượt đang khám, và mỗi phiếu khám chỉ kết thúc một lần.
+4. **Chuyển chuyên khoa khi đang khám** (`POST /tiep-nhan/:id/chuyen-chuyen-khoa`, vd. Nội tổng quát → Ngoại khoa): hệ thống không cho khám đồng thời 2 phòng mà xử lý nối tiếp theo `loai_luot = luot_bo_sung` và `luot_goc_id`:
+   - *Phân luồng nhầm / chuyển hẳn* (chưa có CLS/đơn thuốc): hủy lượt cũ, giữ nguyên tiền tạm ứng `TU` chuyển sang lượt chuyên khoa mới (không thu 2 lần công khám).
+   - *Khám thêm chuyên khoa* (đã có chẩn đoán ICD-10 và hoàn tất CLS khoa cũ): chốt phiếu khám & hóa đơn khoa hiện tại, mở lượt chuyên khoa mới với mức **30% phí khám** (chuyên khoa thứ 2 trong ngày).
+   - Hỗ trợ tick **Cấp cứu** (`cap_cuu`, đẩy lên đầu hàng đợi & không chờ đóng tạm ứng), tự động kế thừa **Sinh hiệu** sang lượt mới và giữ chung lịch sử CLS trên cùng `ho_so_benh_an`.
 - Bác sĩ gọi bệnh nhân có lịch hẹn vào khám → lịch hẹn `dang_kham`.
 
 ### 3.5 Quyết toán viện phí
